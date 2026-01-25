@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>The Cash Secured Put Playbook</title>
+    <meta name="description" content="A rules-based cash-secured put playbook covering regimes, selection, sizing, and assignment handling." />
+    <link rel="canonical" href="http://localhost:5001/playbook.html" />
+    <meta property="og:title" content="Cash Secured Put Playbook" />
+    <meta property="og:description" content="Rules, regime gates, sizing, and assignment handling for disciplined CSP traders." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="http://localhost:5001/playbook.html" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="bg-orbit"></div>
+    <main class="shell">
+      <header class="hero" data-animate>
+        <div>
+          <p class="eyebrow">PLAYBOOK</p>
+          <h1>The Cash Secured Put Playbook</h1>
+          <p class="subhead">A rules based, assignment ready process built for disciplined retail traders. No hype, no shortcuts.</p>
+          <div class="nav-links">
+            <a class="nav-link" href="/">← Back to Scanner</a>
+          </div>
+        </div>
+        <div class="panel">
+          <label>What this gives you</label>
+          <ul class="playbook-list">
+            <li>Clear entry, sizing, and exit rules</li>
+            <li>Regime gates and risk controls</li>
+            <li>A repeatable process you can run each week</li>
+          </ul>
+          <label>What this does not do</label>
+          <ul class="playbook-list">
+            <li>No performance promises</li>
+            <li>No emotional or discretionary shortcuts</li>
+          </ul>
+          <p class="subhead">Expectation: realistic, rules based, and assignment ready.</p>
+        </div>
+      </header>
+
+      <section class="playbook-tabs" data-animate>
+        <a href="#hero">Hero</a>
+        <a href="#non-negotiable-rules">Rules</a>
+        <a href="#market-regime-gates">Regimes</a>
+        <a href="#trade-selection-rules">Selection</a>
+        <a href="#position-sizing">Sizing</a>
+        <a href="#assignment-playbook">Assignment</a>
+        <a href="#tooling-and-automation">Tools</a>
+      </section>
+
+      <section class="playbook-callouts" data-animate>
+        <article class="callout core">
+          <h3>Only trade if</h3>
+          <ul>
+            <li>Regime is Green or Yellow</li>
+            <li>OI is 200+ and spread is tight</li>
+            <li>DTE is 7 to 15</li>
+          </ul>
+        </article>
+        <article class="callout warn">
+          <h3>Reject if</h3>
+          <ul>
+            <li>Earnings inside 7 calendar days</li>
+            <li>Spread wider than 10% of mid</li>
+            <li>Total collateral cap would be exceeded</li>
+          </ul>
+        </article>
+        <article class="callout risk">
+          <h3>Do not trade when</h3>
+          <ul>
+            <li>VIX is above 24 and rising</li>
+            <li>Index is below 20 and 50 day trend</li>
+            <li>Macro events within 48 hours</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="playbook-quickstart" data-animate>
+        <div>
+          <p class="eyebrow">Quick Start</p>
+          <h2>60 second CSP checklist</h2>
+          <p class="subhead">Run this before every entry. If any line fails, you pass.</p>
+        </div>
+        <div class="checklist-split">
+          <div>
+            <p class="eyebrow muted">Regime + calendar</p>
+            <ul class="playbook-list compact">
+              <li>Regime check: Green or Yellow</li>
+              <li>Macro calendar clear for 48 hours</li>
+              <li>Earnings outside 7 days</li>
+            </ul>
+          </div>
+          <div>
+            <p class="eyebrow muted">Structure</p>
+            <ul class="playbook-list compact">
+              <li>Delta 0.10 to 0.22</li>
+              <li>DTE 7 to 15</li>
+              <li>OI 200+ and spread under 10%</li>
+            </ul>
+          </div>
+          <div>
+            <p class="eyebrow muted">Risk</p>
+            <ul class="playbook-list compact">
+              <li>Position size within 5% collateral</li>
+              <li>Ticker exposure under 10%</li>
+              <li>Exit plan written at entry</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="playbook-notes" data-animate>
+        <h2>Table of Contents</h2>
+        <div class="notes-grid">
+          <div>
+            <p><a class="nav-link" href="#hero">Hero</a></p>
+            <p><a class="nav-link" href="#who-this-is-for">Who This Is For</a></p>
+            <p><a class="nav-link" href="#who-this-is-not-for">Who This Is Not For</a></p>
+            <p><a class="nav-link" href="#the-system-at-a-glance">The System at a Glance</a></p>
+            <p><a class="nav-link" href="#core-principles">Core Principles</a></p>
+            <p><a class="nav-link" href="#definitions">Definitions</a></p>
+            <p><a class="nav-link" href="#non-negotiable-rules">Non Negotiable Rules</a></p>
+            <p><a class="nav-link" href="#market-regime-gates">Market Regime Gates</a></p>
+          </div>
+          <div>
+            <p><a class="nav-link" href="#stock-universe-selection">Stock Universe Selection</a></p>
+            <p><a class="nav-link" href="#trade-selection-rules">Trade Selection Rules</a></p>
+            <p><a class="nav-link" href="#entry-checklist">Entry Checklist</a></p>
+            <p><a class="nav-link" href="#exit-rules">Exit, Profit Taking, and Loss Rules</a></p>
+            <p><a class="nav-link" href="#position-sizing">Position Sizing and Portfolio Limits</a></p>
+            <p><a class="nav-link" href="#assignment-playbook">Assignment Playbook</a></p>
+            <p><a class="nav-link" href="#covered-call-rules">Covered Call Rules</a></p>
+            <p><a class="nav-link" href="#rolling-rules">Rolling Rules</a></p>
+          </div>
+          <div>
+            <p><a class="nav-link" href="#tracking-and-kpis">Tracking and KPIs</a></p>
+            <p><a class="nav-link" href="#common-failure-modes">Common Failure Modes</a></p>
+            <p><a class="nav-link" href="#tooling-and-automation">Tooling and Automation</a></p>
+            <p><a class="nav-link" href="#faq">FAQ</a></p>
+            <p><a class="nav-link" href="#disclosures">Disclosures</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="hero" class="playbook-notes" data-animate>
+        <h2>Hero</h2>
+        <h3>Cash secured puts with rules you can execute tomorrow morning.</h3>
+        <p class="subhead">A professional, rules based playbook built for disciplined income traders who are assignment ready.</p>
+        <h3>What this playbook gives you</h3>
+        <ul class="playbook-list">
+          <li>A complete decision framework for when to sell CSPs and when to stop</li>
+          <li>Hard rules for liquidity, sizing, exits, and assignment handling</li>
+          <li>A repeatable workflow you can follow without emotion</li>
+        </ul>
+        <h3>What it does not do</h3>
+        <ul class="playbook-list">
+          <li>It does not promise performance or guarantee income</li>
+          <li>It does not replace sound judgment or risk control</li>
+        </ul>
+        <p class="subhead">Expectation: realistic, rules based, and assignment ready.</p>
+      </section>
+
+      <section id="who-this-is-for" class="playbook-notes section-feature" data-animate>
+        <h2>Who This Is For</h2>
+        <ul class="playbook-list two-col">
+          <li>Traders with 10k to 250k who want a repeatable options process</li>
+          <li>Investors comfortable owning high quality stocks</li>
+          <li>People who prefer rules over opinions</li>
+          <li>Traders who track results and review weekly</li>
+          <li>Those willing to skip trades when conditions are wrong</li>
+          <li>Anyone who wants a clear plan for assignment</li>
+        </ul>
+      </section>
+
+      <section id="who-this-is-not-for" class="playbook-notes section-feature" data-animate>
+        <h2>Who This Is Not For</h2>
+        <ul class="playbook-list two-col">
+          <li>Traders looking for daily thrills or rapid leverage</li>
+          <li>Anyone who cannot hold shares if assigned</li>
+          <li>Traders who ignore event risk and macro calendar</li>
+          <li>People who do not track trades and outcomes</li>
+          <li>Those who want a single indicator shortcut</li>
+          <li>Anyone unwilling to follow fixed size limits</li>
+        </ul>
+      </section>
+
+      <section id="the-system-at-a-glance" class="playbook-notes section-feature" data-animate>
+        <h2>The System at a Glance</h2>
+        <ol class="playbook-list steps micro-steps">
+          <li>Define the regime before opening the chain</li>
+          <li>Pull candidates from a pre approved universe</li>
+          <li>Filter for liquidity and clean spreads</li>
+          <li>Select strikes by delta and DTE window</li>
+          <li>Size position based on collateral limits</li>
+          <li>Pre write the exit plan and assignment plan</li>
+          <li>Enter only if all checks pass</li>
+        </ol>
+      </section>
+
+      <section id="core-principles" class="playbook-notes section-feature" data-animate>
+        <h2>Core Principles</h2>
+        <ul class="chip-grid">
+          <li>Stock selection matters more than entry finesse</li>
+          <li>Regime matters and overrides individual setups</li>
+          <li>Taxes matter and change your real return</li>
+          <li>Survival matters more than optimization</li>
+          <li>Liquidity is a risk control, not a convenience</li>
+          <li>If you cannot hold shares, you cannot sell the put</li>
+          <li>Rules beat narratives every time</li>
+          <li>Good process beats occasional perfect trades</li>
+        </ul>
+      </section>
+
+      <section id="definitions" class="playbook-notes section-feature" data-animate>
+        <h2>Definitions (Keep Short)</h2>
+        <div class="accordion">
+          <details>
+            <summary>Cash Secured Put</summary>
+            <p>Selling a put while reserving the full collateral to buy shares at the strike.</p>
+          </details>
+          <details>
+            <summary>Assignment</summary>
+            <p>Being obligated to buy shares at the strike at expiration or early.</p>
+          </details>
+          <details>
+            <summary>Wheel</summary>
+            <p>Selling puts, taking assignment, then selling covered calls to reduce basis.</p>
+          </details>
+          <details>
+            <summary>Delta</summary>
+            <p>Approximate probability and sensitivity proxy for the option’s price.</p>
+          </details>
+          <details>
+            <summary>DTE</summary>
+            <p>Days to expiration, the time window of the option contract.</p>
+          </details>
+          <details>
+            <summary>IV</summary>
+            <p>Implied volatility, market’s priced expectation of future movement.</p>
+          </details>
+          <details>
+            <summary>Spread</summary>
+            <p>The bid ask gap, a direct measure of liquidity and slippage.</p>
+          </details>
+          <details>
+            <summary>OI</summary>
+            <p>Open interest, a proxy for participation and liquidity.</p>
+          </details>
+        </div>
+      </section>
+
+      <section id="non-negotiable-rules" class="playbook-notes section-feature" data-animate>
+        <h2>Non Negotiable Rules</h2>
+        <ol class="playbook-list grid-list">
+          <li>Do not trade within 7 calendar days of earnings.</li>
+          <li>Only trade if average daily stock volume is above 2M shares.</li>
+          <li>Only trade options with OI of 200 or more.</li>
+          <li>Reject any spread wider than 10% of mid.</li>
+          <li>Max collateral per position is 5% of account.</li>
+          <li>Max exposure per ticker is 10% of account.</li>
+          <li>Max total collateral deployed is 40% of account.</li>
+          <li>Do not add to a loser to lower basis.</li>
+          <li>No revenge trades after a loss.</li>
+          <li>Exit rules are defined before entry.</li>
+          <li>Skip trades when regime is Red.</li>
+          <li>Skip trades if you cannot hold shares for 60 days.</li>
+        </ol>
+      </section>
+
+      <section id="market-regime-gates" class="playbook-notes section-feature" data-animate>
+        <h2>Market Regime Gates</h2>
+        <p class="subhead">Inputs: VIX thresholds and direction, index trend versus 20 and 50 day averages, and macro calendar gates like CPI and FOMC.</p>
+        <div class="regime-grid">
+          <article class="regime-card green">
+            <h3>Green Regime</h3>
+            <ul class="playbook-list compact">
+              <li>VIX below 18 and not rising</li>
+              <li>Index above both 20 and 50 day averages</li>
+              <li>No major macro event within 48 hours</li>
+              <li>Trading allowed: Yes</li>
+              <li>Position size: 100% of standard</li>
+              <li>Delta: 0.10 to 0.18</li>
+              <li>Extra restrictions: none</li>
+            </ul>
+          </article>
+          <article class="regime-card yellow">
+            <h3>Yellow Regime</h3>
+            <ul class="playbook-list compact">
+              <li>VIX 18 to 24 or rising</li>
+              <li>Index mixed relative to 20 and 50 day averages</li>
+              <li>Macro events within 48 hours</li>
+              <li>Trading allowed: Yes, reduced</li>
+              <li>Position size: 50 to 70%</li>
+              <li>Delta: 0.08 to 0.15</li>
+              <li>Extra restrictions: shorter DTE and higher liquidity</li>
+            </ul>
+          </article>
+          <article class="regime-card red">
+            <h3>Red Regime</h3>
+            <ul class="playbook-list compact">
+              <li>VIX above 24 and rising</li>
+              <li>Index below both 20 and 50 day averages</li>
+              <li>Macro risk elevated or unclear</li>
+              <li>Trading allowed: No new positions</li>
+              <li>Position size: zero</li>
+              <li>Delta: not applicable</li>
+              <li>Extra restrictions: reduce or close open risk</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="stock-universe-selection" class="playbook-notes section-feature" data-animate>
+        <h2>Stock Universe Selection</h2>
+        <p class="subhead">The strategy only works if you are willing to own the underlying.</p>
+        <h3>Inclusion criteria</h3>
+        <ul class="playbook-list two-col">
+          <li>Market cap above 20B</li>
+          <li>Average daily volume above 2M shares</li>
+          <li>Options with OI above 200 and tight spreads</li>
+          <li>Multiple expirations available within your DTE window</li>
+        </ul>
+        <h3>Exclusion criteria</h3>
+        <ul class="playbook-list two-col">
+          <li>Binary event risk such as earnings, FDA, lawsuits</li>
+          <li>Single product names with headline risk</li>
+          <li>Illiquid options or wide spreads</li>
+          <li>Recent gap down without stabilization</li>
+        </ul>
+        <h3>Universe buckets, not recommendations</h3>
+        <ul class="playbook-list two-col">
+          <li>Core quality names</li>
+          <li>Index ETFs</li>
+          <li>Optional higher IV names</li>
+        </ul>
+      </section>
+
+      <section id="trade-selection-rules" class="playbook-notes section-feature" data-animate>
+        <h2>Trade Selection Rules (Strike and Expiry)</h2>
+        <h3>Rules</h3>
+        <ul class="playbook-list chips">
+          <li>Delta range: 0.10 to 0.22</li>
+          <li>DTE range: 7 to 15</li>
+          <li>Minimum OI: 200</li>
+          <li>Max bid ask spread: 10% of mid</li>
+          <li>Avoid trading into earnings and major macro events</li>
+        </ul>
+        <h3>Reject if</h3>
+        <ul class="playbook-list reject-grid">
+          <li>Spread is wider than 10% of mid</li>
+          <li>OI below 200</li>
+          <li>DTE outside 7 to 15</li>
+          <li>Delta below 0.08 or above 0.25</li>
+          <li>Earnings within 7 calendar days</li>
+          <li>CPI or FOMC within 48 hours</li>
+          <li>Stock below 50 day trend and falling</li>
+          <li>VIX above 24 and rising</li>
+          <li>Position would exceed ticker limit</li>
+          <li>Total collateral would exceed limit</li>
+        </ul>
+        <h3>When you may break a rule</h3>
+        <ul class="playbook-list two-col">
+          <li>DTE to 5 days only if spread is under 5% and regime is Green</li>
+          <li>Delta to 0.24 only if position size is half and trend is strong</li>
+          <li>OI to 150 only for index ETFs with tight spreads</li>
+        </ul>
+        <p class="subhead">Callout: If you want this filtered automatically, the Options Screener can enforce these rules.</p>
+      </section>
+
+      <section id="entry-checklist" class="playbook-notes section-feature" data-animate>
+        <h2>Entry Checklist</h2>
+        <ul class="playbook-list checklist compact">
+          <li>Regime is Green or Yellow</li>
+          <li>VIX level confirmed and direction noted</li>
+          <li>Macro calendar checked for next 48 hours</li>
+          <li>Earnings date confirmed outside window</li>
+          <li>DTE within 7 to 15</li>
+          <li>Delta within target range</li>
+          <li>OI above 200</li>
+          <li>Spread under 10% of mid</li>
+          <li>Stock above or stabilizing around key trend</li>
+          <li>Position size within per trade limit</li>
+          <li>Ticker exposure within cap</li>
+          <li>Exit plan written before entry</li>
+        </ul>
+      </section>
+
+      <section id="exit-rules" class="playbook-notes section-feature" data-animate>
+        <h2>Exit, Profit Taking, and Loss Rules</h2>
+        <h3>Profit take rules</h3>
+        <ul class="playbook-list compact">
+          <li>Close at 50% of max credit if more than 7 days remain</li>
+          <li>Close at 70% of max credit if less than 7 days remain</li>
+          <li>Close 1 to 2 days before expiration if still open</li>
+        </ul>
+        <h3>Early close rules</h3>
+        <ul class="playbook-list compact">
+          <li>Close if spread widens beyond 15%</li>
+          <li>Close if delta exceeds 0.30 and trend weakens</li>
+          <li>Close if regime flips to Red</li>
+        </ul>
+        <h3>Stop or invalidation rules</h3>
+        <ul class="playbook-list compact">
+          <li>Close if stock breaks below 50 day trend with momentum</li>
+          <li>Close if macro event risk escalates unexpectedly</li>
+          <li>Close if gap risk appears before earnings or news</li>
+        </ul>
+        <h3>The goal is not maximum premium</h3>
+        <ul class="playbook-list two-col">
+          <li>Premium is secondary to survival and repeatability</li>
+          <li>Smaller wins compound without large drawdowns</li>
+          <li>Tight rules keep you in the game over years</li>
+        </ul>
+      </section>
+
+      <section id="position-sizing" class="playbook-notes section-feature" data-animate>
+        <h2>Position Sizing and Portfolio Limits (Risk Management)</h2>
+        <h3>Sizing rules</h3>
+        <ul class="playbook-list two-col">
+          <li>Max collateral per position: 5% of account</li>
+          <li>Max per ticker: 10% of account</li>
+          <li>Max total collateral deployed: 40%</li>
+          <li>Max concurrent positions: 8</li>
+        </ul>
+        <h3>Concentration controls</h3>
+        <ul class="playbook-list two-col">
+          <li>Avoid more than two trades in the same sector</li>
+          <li>Avoid correlated exposures moving together</li>
+        </ul>
+        <h3>Examples</h3>
+        <ul class="playbook-list compact">
+          <li>Example A, 20k account: max position size 1k, max ticker exposure 2k, max total collateral 8k</li>
+          <li>Example B, 100k account: max position size 5k, max ticker exposure 10k, max total collateral 40k</li>
+        </ul>
+      </section>
+
+      <section id="assignment-playbook" class="playbook-notes section-feature" data-animate>
+        <h2>Assignment Playbook</h2>
+        <p class="subhead">Assignment means you now own the shares at the strike. Treat it as planned.</p>
+        <h3>If assigned then</h3>
+        <ul class="playbook-list two-col">
+          <li>Hold shares if the stock remains in your approved universe and trend stabilizes</li>
+          <li>Exit shares if trend breaks below 50 day and VIX is rising</li>
+          <li>Sell covered calls only if you are willing to exit shares at the call strike</li>
+          <li>Do not sell covered calls if you would regret losing the shares</li>
+        </ul>
+      </section>
+
+      <section id="covered-call-rules" class="playbook-notes section-feature" data-animate>
+        <h2>Covered Call Rules (Post Assignment)</h2>
+        <h3>Rules</h3>
+        <ul class="playbook-list two-col">
+          <li>Delta guidance: 0.20 to 0.30</li>
+          <li>DTE guidance: 7 to 21</li>
+          <li>Profit take: close at 60% to 70% of max credit</li>
+        </ul>
+        <h3>Do not sell calls when</h3>
+        <ul class="playbook-list reject-grid">
+          <li>Stock is below 50 day trend and falling</li>
+          <li>VIX is rising and regime is Red</li>
+          <li>Earnings within 7 calendar days</li>
+          <li>You want to keep the shares long term</li>
+          <li>Spread is wider than 10% of mid</li>
+          <li>OI is below 200</li>
+        </ul>
+      </section>
+
+      <section id="rolling-rules" class="playbook-notes section-feature" data-animate>
+        <h2>Rolling Rules</h2>
+        <p class="subhead">Rolling is a risk tool, not a magic trick.</p>
+        <h3>When to roll</h3>
+        <ul class="playbook-list two-col">
+          <li>When delta rises above 0.30 with time remaining</li>
+          <li>When you can improve strike or extend time for a net credit</li>
+          <li>When regime is Yellow and you want more time</li>
+        </ul>
+        <h3>How far out</h3>
+        <ul class="playbook-list compact">
+          <li>7 to 21 days, only if liquidity remains strong</li>
+        </ul>
+        <h3>What a good roll looks like</h3>
+        <ul class="playbook-list two-col">
+          <li>Net credit received</li>
+          <li>Strike improved or maintained</li>
+          <li>DTE extended without blowing size limits</li>
+        </ul>
+        <h3>When not to roll</h3>
+        <ul class="playbook-list reject-grid">
+          <li>Rolling just to avoid taking a loss</li>
+          <li>No net credit available</li>
+          <li>Spread too wide</li>
+          <li>OI below 200</li>
+          <li>Trend is breaking down</li>
+          <li>Regime is Red</li>
+          <li>Earnings inside 7 days</li>
+          <li>Position would exceed ticker limits</li>
+        </ul>
+      </section>
+
+      <section id="tracking-and-kpis" class="playbook-notes section-feature" data-animate>
+        <h2>Tracking and KPIs</h2>
+        <h3>What to track per trade</h3>
+        <ul class="chip-grid dense">
+          <li>Ticker</li>
+          <li>Date opened</li>
+          <li>Date closed</li>
+          <li>Regime at entry</li>
+          <li>Strike</li>
+          <li>DTE</li>
+          <li>Delta</li>
+          <li>Credit received</li>
+          <li>Spread at entry</li>
+          <li>OI at entry</li>
+          <li>Collateral required</li>
+          <li>Exit reason</li>
+          <li>Return on collateral</li>
+          <li>After tax return</li>
+          <li>Assignment outcome</li>
+        </ul>
+        <h3>Core KPIs and interpretation</h3>
+        <ul class="playbook-list two-col compact">
+          <li>Win rate: consistency of premium capture, not a performance promise</li>
+          <li>Average premium per day: compare short DTE vs longer DTE</li>
+          <li>Assignment rate: indicates if deltas are too aggressive</li>
+          <li>Realized return on collateral: aligns sizing with objectives</li>
+          <li>After tax return: your real take home</li>
+        </ul>
+        <h3>After tax return example</h3>
+        <p class="subhead">If you earn 10% on collateral and your effective tax rate is 35%, your after tax return is about 6.5%. That is the number you plan around, not the headline return.</p>
+        <h3>Weekly review checklist</h3>
+        <ul class="playbook-list grid-list compact">
+          <li>Regime performance summary</li>
+          <li>Top 3 winners and why</li>
+          <li>Top 3 losers and why</li>
+          <li>Assignment incidents</li>
+          <li>Spread and liquidity issues</li>
+          <li>Delta range adherence</li>
+          <li>DTE range adherence</li>
+          <li>Total collateral deployed</li>
+          <li>Sector concentration snapshot</li>
+          <li>Next week’s macro calendar</li>
+        </ul>
+        <p class="subhead">Callout: If you want KPIs calculated automatically, the Advanced Python Automation Script handles it.</p>
+      </section>
+
+      <section id="common-failure-modes" class="playbook-notes section-feature" data-animate>
+        <h2>Common Failure Modes</h2>
+        <ul class="playbook-list reject-grid">
+          <li>Over concentration in one ticker</li>
+          <li>Selling puts into a downtrend</li>
+          <li>Ignoring the macro calendar</li>
+          <li>Chasing IV without liquidity</li>
+          <li>Rolling forever without reducing risk</li>
+          <li>Sizing too large for the account</li>
+          <li>Skipping the exit plan</li>
+          <li>Selling too close to earnings</li>
+          <li>Letting spreads widen and ignoring slippage</li>
+          <li>Adding risk when regime turns Red</li>
+        </ul>
+      </section>
+
+      <section id="tooling-and-automation" class="playbook-notes section-feature" data-animate>
+        <h2>Tooling and Automation (Soft Conversion Section)</h2>
+        <p class="subhead">Manual execution breaks down at scale. You miss filters, skip checks, and lose consistency. Tools help enforce rules when the market is moving.</p>
+        <div class="tool-grid">
+          <article class="tool-card">
+            <h3>Options Screener</h3>
+            <ul class="playbook-list compact">
+              <li>Outputs: ticker, expiry, DTE, strike, spot, delta, after tax %, credit, mid, mark, OI</li>
+              <li>Enforces: delta band, DTE window, OI minimum, spread cap</li>
+              <li>Flags: earnings window, regime gate, illiquid chains</li>
+              <li>Ranks by: after tax return and regime fit</li>
+              <li>Exports: clean list for review</li>
+            </ul>
+            <p class="subhead">Best for: traders who want disciplined filtering without full automation.</p>
+            <p class="subhead">If you want this automated, the screener is the fastest path.</p>
+          </article>
+          <article class="tool-card">
+            <h3>Advanced Python Automation Script</h3>
+            <ul class="playbook-list compact">
+              <li>Dynamic position sizing based on account size</li>
+              <li>Regime aware sizing and delta adjustments</li>
+              <li>Automatic filtering by liquidity and event risk</li>
+              <li>Alerts for new candidates and regime shifts</li>
+              <li>Journal and KPI tracking with after tax metrics</li>
+            </ul>
+            <p class="subhead">Best for: traders running multiple positions with strict risk limits.</p>
+            <p class="subhead">If you want full automation and tracking, the Python script is the next step.</p>
+          </article>
+        </div>
+        <p class="subhead">Callout: The screener and script follow the same rules in this playbook.</p>
+      </section>
+
+      <section id="faq" class="playbook-notes section-feature" data-animate>
+        <h2>FAQ</h2>
+        <div class="accordion">
+          <details>
+            <summary>How much capital is needed?</summary>
+            <p>At least 10k is recommended to manage position sizing and diversification.</p>
+          </details>
+          <details>
+            <summary>What delta should I use?</summary>
+            <p>0.10 to 0.22 depending on regime. Lower in Yellow.</p>
+          </details>
+          <details>
+            <summary>Why does the DTE window matter?</summary>
+            <p>It balances time decay with assignment risk and liquidity.</p>
+          </details>
+          <details>
+            <summary>Should I trade earnings?</summary>
+            <p>No. This playbook avoids earnings within 7 days.</p>
+          </details>
+          <details>
+            <summary>How often does assignment happen?</summary>
+            <p>It varies by delta and regime. Expect it occasionally if you follow the rules.</p>
+          </details>
+          <details>
+            <summary>What if the stock drops hard?</summary>
+            <p>Close if trend breaks and regime turns Red. Do not average down.</p>
+          </details>
+          <details>
+            <summary>Is this better than buy and hold?</summary>
+            <p>Different objective. This is for rules based premium collection with defined risk.</p>
+          </details>
+          <details>
+            <summary>What about margin?</summary>
+            <p>This playbook assumes cash secured collateral. Margin increases risk.</p>
+          </details>
+          <details>
+            <summary>Taxes?</summary>
+            <p>They reduce real returns. Track after tax results, not gross.</p>
+          </details>
+          <details>
+            <summary>How do I pick tickers?</summary>
+            <p>Use the universe rules. Only choose names you are willing to own.</p>
+          </details>
+          <details>
+            <summary>What if I can only trade one position?</summary>
+            <p>Use stricter filters and smaller size. Focus on the best setup only.</p>
+          </details>
+          <details>
+            <summary>How do I improve results over time?</summary>
+            <p>Track KPIs, review weekly, and tighten rules in poor regimes.</p>
+          </details>
+          <details>
+            <summary>How often should I scan?</summary>
+            <p>Daily in the morning is sufficient for 7 to 15 DTE trades.</p>
+          </details>
+          <details>
+            <summary>What if spreads are wide but the trade looks good?</summary>
+            <p>Skip it. Slippage will erase the edge.</p>
+          </details>
+        </div>
+      </section>
+
+      <section id="disclosures" class="playbook-notes section-feature" data-animate>
+        <h2>Disclosures</h2>
+        <ul class="playbook-list compact">
+          <li>Educational only, not investment advice.</li>
+          <li>Options involve risk and are not suitable for all investors.</li>
+          <li>Past performance is not indicative of future results.</li>
+          <li>You are responsible for your own trading decisions and outcomes.</li>
+        </ul>
+      </section>
+    </main>
+    <script src="playbook.js"></script>
+  </body>
+</html>

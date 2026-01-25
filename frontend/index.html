@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CSP Scanner</title>
+    <meta name="description" content="Run a cash-secured put scan, tier candidates by risk, and review execution-ready trades in a single workspace." />
+    <link rel="canonical" href="http://localhost:5001/" />
+    <meta property="og:title" content="CSP Scanner" />
+    <meta property="og:description" content="Scan, tier, and review cash-secured puts with execution-ready trade cards." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="http://localhost:5001/" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -12,49 +20,408 @@
   <body>
     <div class="bg-orbit"></div>
     <main class="shell">
+      <div class="market-banner non-admin-only" id="marketBanner" role="status" aria-live="polite">
+        <div class="market-banner-status">
+          <strong id="marketBannerState">-</strong>
+          <span class="market-time" id="marketBannerTime">-</span>
+          <span class="market-banner-note" id="marketBannerNote">Quotes delayed ~15 minutes.</span>
+        </div>
+      </div>
       <header class="hero">
         <div>
           <p class="eyebrow">CSP SCANNER</p>
           <h1>Turn your options scan into a crisp trade sheet.</h1>
-          <p class="subhead">Run the Python scan, sort by tier, and present the best candidates in a clean UI.</p>
+          <p class="subhead">Run a scan, sort by tier, and review the best cash secured puts in one view.</p>
+          <div class="nav-links">
+            <a class="nav-link" href="/playbook.html">Open Options Playbook →</a>
+          </div>
         </div>
         <div class="panel">
-          <label for="tickers">Tickers</label>
-          <input id="tickers" type="text" placeholder="AAPL, NVDA, MSFT" value="AAPL, NVDA, MSFT, AMZN, SPY" />
-          <button id="runScan">Run scan</button>
-          <p class="hint">No API keys needed. This uses mock data until you wire live feeds.</p>
+          <div id="tickerSelector"></div>
         </div>
       </header>
-
-      <section class="status" id="status">Ready.</section>
 
       <section class="summary" id="summary">
         <div class="card">
           <span>Total</span>
           <strong id="totalCount">0</strong>
+          <p class="card-note">Candidates after filters</p>
         </div>
         <div class="card">
           <span>Core</span>
           <strong id="coreCount">0</strong>
+          <p class="card-note">Lower delta, higher assignment quality</p>
         </div>
         <div class="card">
           <span>Hybrid</span>
           <strong id="hybridCount">0</strong>
+          <p class="card-note">Balanced yield with moderate risk</p>
         </div>
         <div class="card">
           <span>Aggressive</span>
           <strong id="aggressiveCount">0</strong>
+          <p class="card-note">Higher yield, higher drawdown risk</p>
         </div>
       </section>
 
-      <section class="scan-feed" id="scanFeed"></section>
+      <details class="controls">
+        <summary class="controls-header">
+          <div class="controls-title">
+            <p class="eyebrow">Scan Filters</p>
+            <h2>Risk filters and execution guardrails</h2>
+          </div>
+          <div class="controls-utilities">
+            <span class="filter-count" id="filterCount">0/11 Active</span>
+            <button class="controls-reset" id="resetFilters" type="button">Reset</button>
+            <button class="controls-toggle" type="button" aria-label="Collapse scan filters"></button>
+          </div>
+        </summary>
+        <div class="filter-chips" id="filterChips">
+          <span class="filter-placeholder">No filters applied</span>
+        </div>
+        <p class="subhead">Filters apply instantly to your most recent scan.</p>
+        <div class="filter-presets">
+          <div>
+            <p class="group-title">Presets</p>
+            <p class="group-note">Quick starting points</p>
+          </div>
+          <div class="preset-buttons">
+            <button class="preset-btn" data-preset="conservative" type="button">Conservative</button>
+            <button class="preset-btn" data-preset="core-wheel" type="button">Core Wheel</button>
+            <button class="preset-btn" data-preset="high-yield" type="button">High Yield</button>
+          </div>
+        </div>
+        <div class="controls-grid essentials-grid">
+          <div class="control-group">
+            <div class="group-header">
+              <p class="group-title">Essentials</p>
+              <p class="group-note">Delta and DTE</p>
+            </div>
+            <div class="group-fields">
+              <div class="range-pair">
+                <label class="filter-field">
+                  <span class="field-label">Delta min</span>
+                  <div class="field-input">
+                    <input id="deltaMin" type="number" min="0" max="1" step="0.01" value="0" />
+                  </div>
+                </label>
+                <label class="filter-field">
+                  <span class="field-label">Delta max</span>
+                  <div class="field-input">
+                    <input id="deltaMax" type="number" min="0" max="1" step="0.01" value="1" />
+                  </div>
+                </label>
+              </div>
+              <div class="range-pair">
+                <label class="filter-field">
+                  <span class="field-label">DTE min</span>
+                  <div class="field-input">
+                    <input id="dteMin" type="number" min="0" step="1" value="0" />
+                    <span class="field-unit">d</span>
+                  </div>
+                </label>
+                <label class="filter-field">
+                  <span class="field-label">DTE max</span>
+                  <div class="field-input">
+                    <input id="dteMax" type="number" min="0" step="1" value="60" />
+                    <span class="field-unit">d</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="control-group">
+            <div class="group-header">
+              <p class="group-title">Liquidity</p>
+              <p class="group-note">Spread and interest</p>
+            </div>
+            <div class="group-fields">
+              <label class="filter-field">
+                <span class="field-label">Min OI</span>
+                <div class="field-input">
+                  <input id="minOi" type="number" min="0" step="50" value="200" />
+                </div>
+              </label>
+              <label class="filter-field">
+                <span class="field-label">Max spread</span>
+                <div class="field-input">
+                  <input id="maxSpread" type="number" min="0" step="0.5" value="10" />
+                  <span class="field-unit">%</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+        <details class="controls-advanced">
+          <summary>Advanced filters</summary>
+          <p class="subhead">Taxes, collateral, yield, and tier focus.</p>
+          <div class="controls-grid advanced-grid">
+            <div class="control-group">
+              <div class="group-header">
+                <p class="group-title">Portfolio</p>
+                <p class="group-note">Sizing and taxes</p>
+              </div>
+              <div class="group-fields">
+                <label class="filter-field">
+                  <span class="field-label">Tax rate</span>
+                  <div class="field-input">
+                    <input id="taxRate" type="number" min="0" max="60" step="1" value="40" />
+                    <span class="field-unit">%</span>
+                  </div>
+                </label>
+                <label class="filter-field">
+                  <span class="field-label">Max collateral</span>
+                  <div class="field-input">
+                    <input id="maxCollateral" type="number" min="0" step="100" value="0" />
+                    <span class="field-unit">$</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div class="control-group">
+              <div class="group-header">
+                <p class="group-title">Yield targets</p>
+                <p class="group-note">Premium thresholds</p>
+              </div>
+              <div class="group-fields">
+                <label class="filter-field">
+                  <span class="field-label">Min credit</span>
+                  <div class="field-input">
+                    <input id="minCredit" type="number" min="0" step="1" value="0" />
+                    <span class="field-unit">$</span>
+                  </div>
+                </label>
+                <label class="filter-field">
+                  <span class="field-label">Min after-tax</span>
+                  <div class="field-input">
+                    <input id="minAfterTax" type="number" min="0" step="0.1" value="0" />
+                    <span class="field-unit">%</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div class="control-group">
+              <div class="group-header">
+                <p class="group-title">Tier focus</p>
+                <p class="group-note">Risk class</p>
+              </div>
+              <p class="group-helper">Filter candidates by risk profile.</p>
+              <div class="tier-pills" role="group" aria-label="Tier filter">
+                <label class="tier-filter-pill">
+                  <input type="radio" name="tierFilter" value="all" checked />
+                  <span>All</span>
+                </label>
+                <label class="tier-filter-pill">
+                  <input type="radio" name="tierFilter" value="core" />
+                  <span>Core</span>
+                </label>
+                <label class="tier-filter-pill">
+                  <input type="radio" name="tierFilter" value="hybrid" />
+                  <span>Hybrid</span>
+                </label>
+                <label class="tier-filter-pill">
+                  <input type="radio" name="tierFilter" value="aggressive" />
+                  <span>Aggressive</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </details>
+      </details>
+
+      <section class="cards" id="tradeCardsSection">
+        <div class="card-header">
+          <div class="card-header-content">
+            <p class="section-helper">
+              Your shortlisted trades for execution review
+              <button class="card-info-btn pin-toggle-info" id="tradeCardsInfo" type="button" aria-label="Why these trade cards?">
+                i
+                <span class="card-info-tooltip" role="tooltip">
+                  <strong>Why these trade cards?</strong>
+                  <ul>
+                    <li>They are the rows you toggle with “Add to cards” in Tier Summary.</li>
+                    <li>Selections stay after refresh as long as the trade still exists in the latest scan.</li>
+                    <li>If nothing is selected, we auto-add up to 3 top-scoring trades that pass hard checks.</li>
+                  </ul>
+                </span>
+              </button>
+            </p>
+            <div class="card-title-row">
+              <h2>Trade Cards</h2>
+            </div>
+            <p class="card-subhead">Selected trades from Tier Summary appear here for quick comparison and export.</p>
+          </div>
+          <button class="compare-page-btn" id="compareSelectedBtn" type="button" disabled>Compare</button>
+        </div>
+        <div class="card-grid" id="tradeCards"></div>
+      </section>
 
       <section class="table-wrap">
-        <h2>Tier Summary</h2>
+        <div class="section-header">
+          <div>
+            <p class="section-helper">Explore additional candidates by risk tier</p>
+            <h2>Tier Summary</h2>
+          </div>
+          <div class="table-actions">
+            <div class="pin-toggle-group">
+              <label class="pin-toggle pin-toggle-with-tip" for="pinSelectedToggle" data-tooltip="Pins selected trades to the top within each tier">
+                <input type="checkbox" id="pinSelectedToggle" role="switch" aria-checked="false" />
+                <span class="pin-toggle-switch" aria-hidden="true"></span>
+                <span class="pin-toggle-label">Pin selected rows</span>
+                <span class="pin-toggle-info" aria-hidden="true">i</span>
+              </label>
+            </div>
+            <div class="column-picker">
+              <button class="column-picker-btn" id="tierColumnsBtn" type="button" aria-expanded="false" aria-controls="tierColumnsPanel">Columns</button>
+              <div class="column-picker-panel" id="tierColumnsPanel" role="dialog" aria-label="Tier summary columns" hidden>
+                <div class="column-picker-header">
+                  <div>
+                    <p class="column-picker-title">Tier Summary Columns</p>
+                    <p class="column-picker-subtitle">Drag to reorder, toggle to show or hide.</p>
+                  </div>
+                  <button class="column-picker-reset" id="tierColumnsReset" type="button">Reset</button>
+                </div>
+                <div class="column-picker-presets" id="tierColumnsPresets" role="group" aria-label="Column presets">
+                  <button class="preset-btn" type="button" data-tier-preset="minimal">Minimal</button>
+                  <button class="preset-btn" type="button" data-tier-preset="yield">Yield</button>
+                  <button class="preset-btn" type="button" data-tier-preset="execution">Execution</button>
+                </div>
+                <div class="column-picker-section">
+                  <div class="column-picker-section-title">Pinned</div>
+                  <div class="column-picker-list pinned" id="tierColumnsPinnedList"></div>
+                </div>
+                <div class="column-picker-section">
+                  <div class="column-picker-section-title">Editable</div>
+                  <div class="column-picker-list" id="tierColumnsEditableList"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="tier-note">Showing decision level metrics only. Full details appear in Trade Cards.</p>
         <div class="table" id="tierTable"></div>
       </section>
-    </main>
 
+      <section class="info" id="about">
+        <div class="info-card">
+          <p class="eyebrow">Data &amp; Updates</p>
+          <h2>How the scan updates</h2>
+          <p class="subhead">Results are pulled from the local Pi cache. The status panel shows the latest update time and stale tickers.</p>
+          <ul class="info-list">
+            <li>Cache status refreshes every 30 seconds.</li>
+            <li>Run Scan pulls the latest cached chains for selected tickers.</li>
+            <li>Stale flags highlight tickers with delayed spot updates.</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <p class="eyebrow">Methodology</p>
+          <h2>How tiers and scores are built</h2>
+          <p class="subhead">Tiering blends delta, DTE, spread, and liquidity with tradeability checks.</p>
+          <ul class="info-list">
+            <li>Scores combine yield, liquidity, trend, and risk signals.</li>
+            <li>Use filters to enforce your personal risk limits.</li>
+            <li>Review the <a class="nav-link" href="/playbook.html">Options Playbook</a> for entry and risk rules.</li>
+          </ul>
+          <p class="subhead">Educational only. Not investment advice.</p>
+        </div>
+      </section>
+
+      <footer class="footnote">Data delayed. Not investment advice. Educational use only.</footer>
+
+      <div class="modal" id="tradeModal" aria-hidden="true">
+        <div class="modal-backdrop" data-close></div>
+        <div class="modal-panel" role="dialog" aria-modal="true" tabindex="-1">
+          <button class="modal-close" data-close aria-label="Close">×</button>
+          <div class="modal-header">
+            <p class="eyebrow">Trade Explainer</p>
+            <h3 id="explainTitle">Select a trade</h3>
+            <div class="explain-pill" id="explainTier">-</div>
+          </div>
+          <div class="explain-grid">
+            <div class="explain-card">
+              <span>Premium received</span>
+              <strong id="explainPremium">$0.00</strong>
+            </div>
+            <div class="explain-card">
+              <span>Collateral</span>
+              <strong id="explainCollateral">$0.00</strong>
+            </div>
+            <div class="explain-card">
+              <span>Break-even</span>
+              <strong id="explainBreakEven">-</strong>
+            </div>
+            <div class="explain-card">
+              <span>Max loss</span>
+              <strong id="explainMaxLoss">$0.00</strong>
+            </div>
+            <div class="explain-card">
+              <span>Annualized return</span>
+              <strong id="explainReturn">0.0%</strong>
+            </div>
+            <div class="explain-card">
+              <span>Delta / DTE</span>
+              <strong id="explainRisk">-</strong>
+            </div>
+          </div>
+          <p class="explain-note" id="explainNote">Tap a ticker to view the trade breakdown.</p>
+        </div>
+      </div>
+      <div class="pnl-overlay" id="pnlOverlay" aria-hidden="true">
+        <div class="pnl-backdrop" data-pnl-close></div>
+        <div class="pnl-panel" id="pnlOverlayPanel" role="dialog" aria-modal="true" tabindex="-1">
+          <button class="pnl-close" data-pnl-close aria-label="Close">
+            <svg class="pnl-close-icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 5l10 10M15 5l-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <div class="pnl-header">
+            <div>
+              <p class="eyebrow">P&amp;L Curve</p>
+              <h3 id="pnlOverlayTitle">Trade P&amp;L</h3>
+              <p class="subhead" id="pnlOverlaySubtitle">Select a trade to view details.</p>
+            </div>
+            <div class="pnl-actions">
+              <div class="pnl-toggle" role="group" aria-label="Range">
+                <button class="pnl-toggle-btn active" type="button" data-range="focused">Focused</button>
+                <button class="pnl-toggle-btn" type="button" data-range="full">Full</button>
+              </div>
+            </div>
+          </div>
+          <div class="pnl-body">
+            <div class="pnl-pill-row pnl-pill-row-overlay">
+              <div class="pnl-pill"><span>Max</span><strong class="pnl-max-profit">$0.00</strong></div>
+              <div class="pnl-pill"><span>Breakeven</span><strong class="pnl-breakeven">0.00</strong></div>
+              <div class="pnl-pill"><span>Worst</span><strong class="pnl-worst-loss">$0.00</strong></div>
+              <div class="pnl-pill"><span>Spot</span><strong class="pnl-spot">0.00</strong></div>
+            </div>
+            <div class="pnl-chart pnl-chart-overlay">
+              <canvas id="pnlOverlayChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="compare-drawer" id="compareDrawer" aria-hidden="true">
+        <div class="compare-shell" tabindex="-1">
+          <div class="compare-header">
+            <div>
+              <p class="eyebrow">Compare</p>
+              <h3>Trade Comparison</h3>
+              <p class="subhead" id="compareStatus">Select 2 to 4 trades to compare.</p>
+            </div>
+            <div class="compare-actions">
+              <button class="compare-export" type="button">Copy comparison</button>
+              <button class="compare-clear" type="button">Clear selection</button>
+              <button class="compare-close" type="button">Exit compare</button>
+            </div>
+          </div>
+          <div class="compare-grid" id="compareGrid"></div>
+        </div>
+      </div>
+    </main>
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" hidden>Prompt copied. Paste into ChatGPT.</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="app.js"></script>
+    <script type="module" src="ticker-selector.js"></script>
   </body>
 </html>

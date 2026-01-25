@@ -1,3 +1,8 @@
+"""
+Archived: unused in the live Pi feed flow.
+Kept for reference only.
+"""
+
 import os
 import math
 from datetime import datetime, date, time as dt_time
@@ -507,8 +512,9 @@ def _scan_candidates(tickers, verbose=False):
 
 def run_scan(tickers=None, verbose=False):
     allow_closed = os.getenv("ALLOW_CLOSED_MARKET", "").lower() in {"1", "true", "yes"}
-    allow_mock = os.getenv("ALLOW_MOCK_FALLBACK", "").lower() in {"1", "true", "yes"}
     is_open, msg = is_market_open()
+    symbols = tickers or CSP_UNIVERSE
+
     if not is_open and not allow_closed:
         return {
             "status": "closed",
@@ -518,14 +524,10 @@ def run_scan(tickers=None, verbose=False):
             "summary": {"total_candidates": 0, "by_tier": {}},
         }
 
-    symbols = tickers or CSP_UNIVERSE
     debug_enabled = os.getenv("DEBUG_SCAN", "").lower() in {"1", "true", "yes"}
     scans, all_rows, regime, vix, errors = _scan_candidates(symbols, verbose=verbose)
 
     if not all_rows:
-        if allow_mock:
-            from .mock_scan import run_mock_scan
-            return run_mock_scan(symbols, msg)
         response = {
             "status": "success",
             "message": msg,

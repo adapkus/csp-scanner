@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CSP Scanner · Admin</title>
+    <meta name="description" content="CSP Scanner admin audit log" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="admin-page">
+    <div class="bg-orbit"></div>
+    <main class="shell admin-shell">
+      <section class="pi-feed audit-log" id="piFeed">
+        <div class="pi-header">
+          <div>
+            <p class="eyebrow">Audit Log</p>
+            <h2>Latest CSP Scan</h2>
+            <p class="subhead" id="adminStatus">Loading latest scan…</p>
+            <p class="subhead pi-updated" id="adminUpdatedLocal">Last update: -</p>
+          </div>
+          <div class="pi-actions">
+            <span class="pi-badge" id="adminStaleBadge" hidden>STALE DATA</span>
+            <button class="copy-btn" id="adminRefresh" type="button">Refresh</button>
+          </div>
+        </div>
+        <div class="pi-summary">
+          <div class="card">
+            <span>Total Options</span>
+            <strong id="adminTotal">-</strong>
+          </div>
+        </div>
+        <details class="pi-collapsible" open>
+          <summary>Scan Feed Details</summary>
+          <div class="pi-meta">
+            <div><span>Source</span><strong id="adminDevice">-</strong></div>
+            <div><span>Last update UTC</span><strong id="adminUpdated">-</strong></div>
+            <div><span>Market</span><strong id="adminMarket">-</strong></div>
+            <div><span>Mode</span><strong id="adminMode">-</strong></div>
+            <div><span>VIX</span><strong id="adminVix">-</strong></div>
+            <div><span>Regime</span><strong id="adminRegime">-</strong></div>
+          </div>
+          <div class="pi-status-grid">
+            <div>
+              <span>Tickers scanned</span>
+              <strong id="adminTickersCount">0</strong>
+            </div>
+            <div>
+              <span>Chains cached</span>
+              <strong id="adminChainsCount">0</strong>
+            </div>
+            <div>
+              <span>Last scan update</span>
+              <strong id="adminCacheUpdated">-</strong>
+            </div>
+            <div>
+              <span>Stale tickers</span>
+              <strong id="adminStaleCount">0</strong>
+            </div>
+          </div>
+          <div class="pi-status-list">
+            <h4>Per-ticker status</h4>
+            <div id="adminTickerStatus">No scan status loaded.</div>
+          </div>
+        </details>
+        <details class="pi-collapsible">
+          <summary>Raw Scan Payload</summary>
+          <div class="detail-actions">
+            <button class="copy-btn" id="adminCopyRaw" type="button">Copy JSON</button>
+          </div>
+          <pre id="adminRaw">No payload loaded.</pre>
+        </details>
+      </section>
+    </main>
+    <script src="admin.js"></script>
+  </body>
+</html>

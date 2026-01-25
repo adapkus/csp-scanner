@@ -1,7 +1,9 @@
+import os
+
 from backend.app import create_app
 
 app = create_app()
 
 if __name__ == "__main__":
-    debug = False
-    app.run(host="0.0.0.0", port=5001, debug=debug)
+    port = int(os.getenv("PORT", "5001"))
+    app.run(host="0.0.0.0", port=port, debug=False)
