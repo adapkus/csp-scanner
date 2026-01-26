@@ -410,9 +410,26 @@ export function TickerPickerExample() {
   return (
     <div className="ticker-picker-example">
       <TickerPicker onChange={setTickers} />
-      <button type="button" className="ticker-picker-run" disabled={tickers.length === 0}>
-        Run Scan
-      </button>
+      <div className="ticker-picker-controls">
+        <button
+          type="button"
+          id="filtersToggleBtn"
+          className="ticker-picker-filters"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          onClick={() => {
+            if (window.openFiltersDrawer) {
+              window.openFiltersDrawer();
+            }
+          }}
+        >
+          <span className="ticker-picker-filters-label">Filters</span>
+          <span className="ticker-picker-filters-count" id="filterCount"></span>
+        </button>
+        <button type="button" className="ticker-picker-run" disabled={tickers.length === 0}>
+          Run Scan
+        </button>
+      </div>
       <p className="ticker-picker-note">
         {tickers.length ? "Ready to scan using cached chains." : "Select at least one ticker to enable the scan."}
       </p>

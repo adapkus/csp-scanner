@@ -1,12 +1,11 @@
 let runScanInFlight = false;
-const totalCount = document.getElementById("totalCount");
-const coreCount = document.getElementById("coreCount");
-const hybridCount = document.getElementById("hybridCount");
-const aggressiveCount = document.getElementById("aggressiveCount");
 const scanFeed = document.getElementById("scanFeed");
 const tierTable = document.getElementById("tierTable");
 const tradeCards = document.getElementById("tradeCards");
 const tradeCardsSection = document.getElementById("tradeCardsSection");
+const selectedCardsContainer = document.getElementById("selectedTradeCards");
+const selectedCountEl = document.getElementById("selectedCount");
+const selectedEmptyState = document.getElementById("selectedEmptyState");
 const explainTitle = document.getElementById("explainTitle");
 const explainTier = document.getElementById("explainTier");
 const explainPremium = document.getElementById("explainPremium");
@@ -51,6 +50,15 @@ const compareDrawer = document.getElementById("compareDrawer");
 const compareGrid = document.getElementById("compareGrid");
 const compareStatus = document.getElementById("compareStatus");
 const compareSelectedBtn = document.getElementById("compareSelectedBtn");
+const openTradeSorterBtn = document.getElementById("openTradeSorterBtn");
+const tradeSorterOverlay = document.getElementById("tradeSorterOverlay");
+const tradeSorterCard = document.getElementById("tradeSorterCard");
+const tradeSorterCount = document.getElementById("tradeSorterCount");
+const tradeSorterEmpty = document.getElementById("tradeSorterEmpty");
+const tradeSorterAcceptBtn = document.getElementById("tradeSorterAcceptBtn");
+const tradeSorterRejectBtn = document.getElementById("tradeSorterRejectBtn");
+const tradeSorterStatus = document.getElementById("tradeSorterStatus");
+const tradeSorterPanel = tradeSorterOverlay?.querySelector(".trade-sorter-panel");
 const pinSelectedToggle = document.getElementById("pinSelectedToggle");
 const tierColumnsBtn = document.getElementById("tierColumnsBtn");
 const tierColumnsPanel = document.getElementById("tierColumnsPanel");
@@ -58,11 +66,16 @@ const tierColumnsPinnedList = document.getElementById("tierColumnsPinnedList");
 const tierColumnsEditableList = document.getElementById("tierColumnsEditableList");
 const tierColumnsReset = document.getElementById("tierColumnsReset");
 const tierColumnsPresetButtons = Array.from(document.querySelectorAll("[data-tier-preset]"));
-const filterCountEl = document.getElementById("filterCount");
+let filterCountEl = document.getElementById("filterCount");
 const filterChipsEl = document.getElementById("filterChips");
-const resetFiltersButton = document.getElementById("resetFilters");
-const controlsDetails = document.querySelector(".controls");
-const controlsToggle = document.querySelector(".controls-toggle");
+let filtersToggleBtn = document.getElementById("filtersToggleBtn");
+let filterCountRetryScheduled = false;
+const filtersDrawer = document.getElementById("filtersDrawer");
+const filtersDrawerBackdrop = document.getElementById("filtersDrawerBackdrop");
+const filtersDrawerClose = document.getElementById("filtersDrawerClose");
+const filtersApplyBtn = document.getElementById("filtersApplyBtn");
+const filtersResetBtn = document.getElementById("filtersResetBtn");
+const filtersUnsaved = document.getElementById("filtersUnsaved");
 const taxRateInput = document.getElementById("taxRate");
 const maxCollateralInput = document.getElementById("maxCollateral");
 const deltaMinInput = document.getElementById("deltaMin");
@@ -117,6 +130,27 @@ const filterInputs = [
   maxSpreadInput,
 ];
 const getTierDefault = () => tierFilterInputs.find((input) => input.defaultChecked)?.value || "all";
+const FILTER_TOTAL = filterInputs.length + 1;
+
+function createDefaultFilters() {
+  return {
+    taxRate: Number(taxRateInput.defaultValue || 0) / 100,
+    maxCollateral: Number(maxCollateralInput.defaultValue || 0),
+    deltaMin: Number(deltaMinInput.defaultValue || 0),
+    deltaMax: Number(deltaMaxInput.defaultValue || 1),
+    dteMin: Number(dteMinInput.defaultValue || 0),
+    dteMax: Number(dteMaxInput.defaultValue || 60),
+    minCredit: Number(minCreditInput.defaultValue || 0),
+    minAfterTax: Number(minAfterTaxInput.defaultValue || 0),
+    minOi: Number(minOiInput.defaultValue || 0),
+    maxSpread: Number(maxSpreadInput.defaultValue || 0) / 100,
+    tier: getTierDefault(),
+  };
+}
+
+const DEFAULT_FILTERS = createDefaultFilters();
+let appliedFilters = { ...DEFAULT_FILTERS };
+let draftFilters = { ...DEFAULT_FILTERS };
 const presetButtons = Array.from(document.querySelectorAll(".preset-btn"));
 const presetInputsMap = {
   deltaMin: deltaMinInput,
@@ -163,6 +197,79 @@ const PRESET_VALUES = {
     tier: "aggressive",
   },
 };
+
+function normalizeStoredFilters(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ...DEFAULT_FILTERS };
+  }
+  const normalized = { ...DEFAULT_FILTERS };
+  const mapping = {
+    taxRate: (value) => {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return normalized.taxRate;
+      return num > 1 ? num / 100 : num;
+    },
+    maxSpread: (value) => {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return normalized.maxSpread;
+      return num > 1 ? num / 100 : num;
+    },
+    tier: (value) => (typeof value === "string" ? value : normalized.tier),
+  };
+  Object.keys(normalized).forEach((key) => {
+    if (key === "tier" || key === "taxRate" || key === "maxSpread") return;
+    const raw = payload[key];
+    if (raw === undefined) return;
+    const num = Number(raw);
+    normalized[key] = Number.isFinite(num) ? num : normalized[key];
+  });
+  if (payload.taxRate !== undefined) {
+    normalized.taxRate = mapping.taxRate(payload.taxRate);
+  }
+  if (payload.maxSpread !== undefined) {
+    normalized.maxSpread = mapping.maxSpread(payload.maxSpread);
+  }
+  if (payload.tier !== undefined) {
+    normalized.tier = mapping.tier(payload.tier);
+  }
+  return normalized;
+}
+
+function parseFilterValue(key, raw) {
+  const value = raw === "" || raw === null ? null : Number(raw);
+  if (!Number.isFinite(value)) return DEFAULT_FILTERS[key];
+  if (key === "taxRate" || key === "maxSpread") {
+    return value > 1 ? value / 100 : value;
+  }
+  return value;
+}
+
+function formatFilterInputValue(key, value) {
+  const normalized = Number.isFinite(value) ? value : 0;
+  if (key === "taxRate" || key === "maxSpread") {
+    return (normalized * 100).toString();
+  }
+  return normalized.toString();
+}
+
+function updateDraftFromInput(input) {
+  const key = input.id;
+  draftFilters = {
+    ...draftFilters,
+    [key]: parseFilterValue(key, input.value),
+  };
+}
+
+function updateFilterInputsFromDraft() {
+  filterInputs.forEach((input) => {
+    const key = input.id;
+    if (!draftFilters.hasOwnProperty(key)) return;
+    input.value = formatFilterInputValue(key, draftFilters[key]);
+  });
+  if (draftFilters.tier) {
+    setTierValue(draftFilters.tier);
+  }
+}
 let lastCandidates = [];
 let lastScans = [];
 const tierSortConfig = tierOrder.reduce((acc, tier) => {
@@ -187,10 +294,21 @@ const pnlOverlayState = {
 const compareState = [];
 const tradeDetailState = new Map();
 const TRADE_SELECTION_STORAGE_KEY = "cspSelectedTrades";
+const SUGGESTED_DISMISS_KEY = "cspSuggestedDismissed";
 const PIN_MODE_STORAGE_KEY = "pinModeEnabled";
 const PINNED_BY_TIER_STORAGE_KEY = "pinnedByTier";
+const selectedTradeMeta = new Map();
 const selectedTradeIds = new Set();
 const selectedTrades = new Map();
+const suggestedLimit = 3;
+
+let suggestedScores = [];
+let dismissedSuggestedIds = new Set();
+const AUTO_PICK_LIMIT = 3;
+let rankedCandidates = [];
+let tradeSorterQueue = [];
+let tradeSorterIndex = 0;
+const tradeSorterRejected = new Set();
 let toastTimer = null;
 const focusableSelector = [
   "a[href]",
@@ -200,6 +318,49 @@ const focusableSelector = [
   "textarea:not([disabled])",
   "[tabindex]:not([tabindex=\"-1\"])",
 ].join(",");
+
+function loadSuggestedCardState() {
+  try {
+    const raw = localStorage.getItem(SUGGESTED_DISMISS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        dismissedSuggestedIds = new Set(parsed);
+      }
+    }
+  } catch (err) {
+    // ignore
+  }
+}
+
+function persistSuggestedDismissals() {
+  try {
+    localStorage.setItem(SUGGESTED_DISMISS_KEY, JSON.stringify(Array.from(dismissedSuggestedIds)));
+  } catch (err) {
+    // ignore
+  }
+}
+
+function markSuggestedDismissed(tradeId) {
+  if (!tradeId) return;
+  dismissedSuggestedIds.add(tradeId);
+  persistSuggestedDismissals();
+}
+
+function resetSuggestedDismissals() {
+  if (!dismissedSuggestedIds.size) return;
+  dismissedSuggestedIds.clear();
+  persistSuggestedDismissals();
+}
+
+function persistSuggestedExpanded() {
+  // No-op: suggested cards are no longer rendered.
+}
+
+function setSuggestedExpanded(next) {
+  persistSuggestedExpanded();
+}
+loadSuggestedCardState();
 let activeFocusTrap = null;
 let lastFocusedElement = null;
 const PI_TABLE_HEADERS = [
@@ -564,11 +725,14 @@ function scrollToTradeCards(tradeId) {
 function addTradeSelection(item, options = {}) {
   const tradeId = getTradeId(item);
   if (selectedTradeIds.has(tradeId)) return;
+  const source = options.source || "user_selected";
   selectedTradeIds.add(tradeId);
   selectedTrades.set(tradeId, item);
+  selectedTradeMeta.set(tradeId, { selected_source: source });
   if (pinModeEnabled) {
     pinRow(item);
   }
+  removeSuggestedEntry(tradeId);
   saveTradeSelections();
   if (!options.silent) {
     showToast({
@@ -585,32 +749,41 @@ function removeTradeSelection(tradeId, item) {
   const row = item ?? selectedTrades.get(tradeId);
   selectedTradeIds.delete(tradeId);
   selectedTrades.delete(tradeId);
+  selectedTradeMeta.delete(tradeId);
   if (pinModeEnabled && row) {
     unpinRow(row);
   }
   saveTradeSelections();
   if (row) {
     showToast({
-      text: `Removed ${row.ticker} ${row.strike.toFixed(2)} ${row.expiry} from Trade Cards`,
-      duration: 2600,
+      text: `Removed ${row.ticker} ${row.strike.toFixed(2)} ${row.expiry} from Selected Trades.`,
+      duration: 2200,
     });
   }
 }
 
-function clearTradeSelections() {
+function resetSelectedTrades({ skipRender = false } = {}) {
   selectedTradeIds.clear();
   selectedTrades.clear();
+  selectedTradeMeta.clear();
   saveTradeSelections();
   if (pinModeEnabled) {
     clearAllPins();
   }
-  if (lastCandidates && lastCandidates.length) {
-    renderTable(lastCandidates);
-  } else if (piCandidates && piCandidates.length) {
-    renderTable(piCandidates);
-  } else {
-    renderTable([]);
+  if (!skipRender) {
+    buildSuggestedTrades(lastCandidates);
+    if (lastCandidates && lastCandidates.length) {
+      renderTable(lastCandidates);
+    } else if (piCandidates && piCandidates.length) {
+      renderTable(piCandidates);
+    } else {
+      renderTable([]);
+    }
   }
+}
+
+function clearTradeSelections() {
+  resetSelectedTrades();
 }
 
 function toggleTradeSelection(item) {
@@ -721,7 +894,6 @@ const TIER_COLUMNS = {
     render: (row) => `
       <div class="ticker-cell">
         <button class="ticker-link" type="button">${row.ticker}</button>
-        <span class="row-badge">In cards</span>
       </div>
     `,
     copy: (row) => row.ticker,
@@ -1125,13 +1297,6 @@ function prunePins(fullCandidates) {
   }
 }
 
-function renderSummary(summary) {
-  totalCount.textContent = summary.total_candidates || 0;
-  coreCount.textContent = summary.by_tier?.core || 0;
-  hybridCount.textContent = summary.by_tier?.hybrid || 0;
-  aggressiveCount.textContent = summary.by_tier?.aggressive || 0;
-}
-
 function renderScans(scans) {
   if (!scanFeed) return;
   scanFeed.innerHTML = "";
@@ -1282,16 +1447,6 @@ async function copyToClipboard(text, button) {
   }
 }
 
-function buildSummaryFromResults(results) {
-  const byTier = { core: 0, hybrid: 0, aggressive: 0 };
-  results.forEach((row) => {
-    if (byTier[row.tier] !== undefined) {
-      byTier[row.tier] += 1;
-    }
-  });
-  return { total_candidates: results.length, by_tier: byTier };
-}
-
 function buildScansFromResults(results) {
   const map = new Map();
   results.forEach((row) => {
@@ -1311,21 +1466,7 @@ function buildScansFromResults(results) {
 }
 
 function getSettings() {
-  const minOiValue = minOiInput.value === "" ? DEFAULT_MIN_OI : Number(minOiInput.value);
-  const maxSpreadValue = maxSpreadInput.value === "" ? DEFAULT_MAX_SPREAD * 100 : Number(maxSpreadInput.value);
-  return {
-    taxRate: Number(taxRateInput.value || 0) / 100,
-    maxCollateral: Number(maxCollateralInput.value || 0),
-    deltaMin: Number(deltaMinInput.value || 0),
-    deltaMax: Number(deltaMaxInput.value || 1),
-    dteMin: Number(dteMinInput.value || 0),
-    dteMax: Number(dteMaxInput.value || 365),
-    minCredit: Number(minCreditInput.value || 0),
-    minAfterTax: Number(minAfterTaxInput.value || 0),
-    minOi: Number.isFinite(minOiValue) ? minOiValue : DEFAULT_MIN_OI,
-    maxSpread: Number.isFinite(maxSpreadValue) ? maxSpreadValue / 100 : DEFAULT_MAX_SPREAD,
-    tier: getTierValue(),
-  };
+  return { ...appliedFilters };
 }
 
 function computeAfterTax(row, taxRate) {
@@ -1353,7 +1494,7 @@ function compactTradeForPrompt(trade) {
   }, {});
 }
 
-function buildChatGptPrompt(selected, alternatives, headlines, contextMeta) {
+function buildChatGptPrompt(selected, alternatives, headlines, contextMeta, status = "selected") {
   const selectedCompact = compactTradeForPrompt(selected);
   const alternativesCompact = alternatives.slice(0, 3).map(compactTradeForPrompt);
   const context = {
@@ -1363,7 +1504,12 @@ function buildChatGptPrompt(selected, alternatives, headlines, contextMeta) {
     market_status: contextMeta?.market_status ?? null,
     last_cache_update: contextMeta?.last_cache_update ?? null,
   };
+  const statusIntro =
+    status === "suggested"
+      ? "Start with a validation and risk check: treat this as a scan-level idea before execution."
+      : "Start with an execution decision: treat this as a selected trade ready for validation.";
   const lines = [
+    statusIntro,
     "CSP Redeployment Decision - Professional Options Trader Mode",
     "Evaluate the candidate CSPs in the JSON above.",
     "Make a single final decision. Do not hedge, revise, or explain a change in decision.",
@@ -1458,76 +1604,80 @@ function applyUserFilters(results) {
   });
 }
 
-function autoAddRecommendedTrades(candidates) {
-  if (!candidates || !candidates.length) return;
-  const filtered = candidates.filter(passesHardFilters);
-  const pool = filtered.length ? filtered : candidates;
-  const scored = pool.map((row) => ({ row, rating: scoreCandidate(row) }));
-  scored.sort((a, b) => b.rating.score - a.rating.score);
-  const recommended = [];
-  const usedTickers = new Set();
-  scored.forEach((entry) => {
-    if (recommended.length >= 3) return;
-    if (usedTickers.has(entry.row.ticker)) return;
-    usedTickers.add(entry.row.ticker);
-    recommended.push(entry.row);
-  });
-  recommended.forEach((row) => addTradeSelection(row, { silent: true }));
-  if (recommended.length) {
-    showToast(`Auto-added ${recommended.length} recommended trades to Trade Cards.`);
-  }
+function removeSuggestedEntry(tradeId) {
+  if (!tradeId) return;
+  const normalizedId = tradeId.toString();
+  suggestedScores = suggestedScores.filter((entry) => getTradeId(entry.row) !== normalizedId);
 }
 
-function ensureTradeSelections(candidates, options = {}) {
-  const fullCandidates = options.fullCandidates ?? candidates;
-  if (!fullCandidates || !fullCandidates.length) return;
-  if (!selectedTradeIds.size) {
-    if (candidates && candidates.length) {
-      autoAddRecommendedTrades(candidates);
-    }
+function queueSuggestedTrade(row, options = {}) {
+  if (!row) return;
+  const tradeId = getTradeId(row);
+  if (!tradeId || selectedTradeIds.has(tradeId)) return;
+  if (dismissedSuggestedIds.has(tradeId)) return;
+  removeSuggestedEntry(tradeId);
+  const rating = scoreCandidate(row);
+  suggestedScores = [{ row, rating }, ...suggestedScores];
+}
+
+function buildSuggestedTrades(candidates) {
+  if (!candidates || !candidates.length) {
+    suggestedScores = [];
     return;
   }
-
-  // Rebuild selectedTrades from the full candidate set so cards persist even
-  // when the table only renders the top rows.
-  selectedTrades.clear();
-  const candidatesById = new Map();
-  fullCandidates.forEach((row) => {
+  const seen = new Set();
+  const entries = [];
+  candidates.forEach((row) => {
     const tradeId = getTradeId(row);
-    if (tradeId) {
-      candidatesById.set(tradeId, row);
-    }
+    if (!tradeId) return;
+    if (seen.has(tradeId)) return;
+    if (selectedTradeIds.has(tradeId)) return;
+    if (dismissedSuggestedIds.has(tradeId)) return;
+    seen.add(tradeId);
+    entries.push({ row, rating: scoreCandidate(row) });
   });
+  entries.sort((a, b) => b.rating.score - a.rating.score);
+  suggestedScores = entries;
+}
 
-  const matchedIds = [];
-  selectedTradeIds.forEach((tradeId) => {
-    const row = candidatesById.get(tradeId);
-    if (row) {
-      selectedTrades.set(tradeId, row);
-      matchedIds.push(tradeId);
-    }
+function rankCandidates(candidates) {
+  if (!Array.isArray(candidates) || !candidates.length) return [];
+  const seen = new Set();
+  const entries = [];
+  candidates.forEach((row) => {
+    const tradeId = getTradeId(row);
+    if (!tradeId || seen.has(tradeId)) return;
+    seen.add(tradeId);
+    entries.push({ row, rating: scoreCandidate(row) });
   });
+  entries.sort((a, b) => b.rating.score - a.rating.score);
+  return entries;
+}
 
-  if (matchedIds.length === selectedTradeIds.size && matchedIds.length > 0) {
+function applyAutoPicksFromRanked(entries) {
+  resetSelectedTrades({ skipRender: true });
+  if (!entries.length) {
+    rankedCandidates = [];
     return;
   }
-
-  if (matchedIds.length > 0) {
-    selectedTradeIds.clear();
-    matchedIds.forEach((id) => selectedTradeIds.add(id));
-    saveTradeSelections();
-    return;
+  rankedCandidates = entries.slice();
+  const picks = [];
+  const seen = new Set();
+  for (const entry of entries) {
+    const tradeId = getTradeId(entry.row);
+    if (!tradeId || seen.has(tradeId)) continue;
+    seen.add(tradeId);
+    picks.push(entry);
+    if (picks.length >= AUTO_PICK_LIMIT) break;
   }
-
-  // No saved trades matched the latest scan; clear and seed with recommendations.
-  selectedTradeIds.clear();
-  selectedTrades.clear();
-  saveTradeSelections();
-  if (pinModeEnabled) {
-    clearAllPins();
-  }
-  if (candidates && candidates.length) {
-    autoAddRecommendedTrades(candidates);
+  picks.forEach((entry) => {
+    addTradeSelection(entry.row, { source: "auto_pick", silent: true });
+  });
+  if (picks.length) {
+    showToast({
+      text: `${picks.length} trade${picks.length === 1 ? "" : "s"} auto-added from the scan.`,
+      duration: 2600,
+    });
   }
 }
 
@@ -1537,11 +1687,13 @@ function updateMainFromCandidates(results) {
   const fullCandidates = enrichCandidates(results, getSettings());
   lastCandidates = filtered;
   lastScans = buildScansFromResults(filtered);
-  renderSummary(buildSummaryFromResults(filtered));
   renderScans(lastScans);
-  ensureTradeSelections(filtered, { fullCandidates });
+  const rankedEntries = rankCandidates(filtered);
+  applyAutoPicksFromRanked(rankedEntries);
+  buildSuggestedTrades(lastCandidates);
   prunePins(fullCandidates);
   renderTable(lastCandidates);
+  updateTradeSorterButton();
   if (piStatus && piTable) {
     renderPiTable(filtered, piStatus.textContent);
   }
@@ -2702,53 +2854,50 @@ function closeModal() {
 }
 
 function renderTradeCards(candidates) {
-  tradeCards.innerHTML = "";
-  if (!selectedTradeIds.size) {
-    tradeCards.innerHTML = `
-      <div class="trade-empty">
-        <div class="trade-empty-body">
-          <p class="trade-empty-title">No trade cards selected</p>
-          <p class="trade-empty-sub">Add from Tier Summary to build your set.</p>
-        </div>
-      </div>
-    `;
-    updateComparePageButton();
-    return;
-  }
-  const filtered = candidates.filter(passesHardFilters);
-  const scoredCandidates = filtered.map((row) => ({
-    row,
-    rating: scoreCandidate(row),
-  }));
-  scoredCandidates.sort((a, b) => b.rating.score - a.rating.score);
-  const entries = Array.from(selectedTradeIds)
+  const pool = Array.isArray(candidates) ? candidates : [];
+  const filtered = pool.filter(passesHardFilters);
+  const scoredCandidates = filtered
+    .map((row) => ({ row, rating: scoreCandidate(row) }))
+    .sort((a, b) => b.rating.score - a.rating.score);
+  const selectedEntries = Array.from(selectedTradeIds)
     .map((tradeId) => selectedTrades.get(tradeId))
     .filter(Boolean)
     .map((row) => ({ row, rating: scoreCandidate(row) }));
+  renderSelectedSection(selectedEntries, scoredCandidates);
+  updateTradeCardCounts(selectedEntries.length, 0);
+  updateTradeSorterButton();
+  updateComparePageButton();
+}
+
+function renderSelectedSection(entries, scoredCandidates) {
+  if (!selectedCardsContainer) return;
+  selectedCardsContainer.innerHTML = "";
   if (!entries.length) {
-    tradeCards.innerHTML = `
-      <div class="trade-empty">
-        <div class="trade-empty-body">
-          <p class="trade-empty-title">No trade cards selected</p>
-          <p class="trade-empty-sub">Add from Tier Summary to build your set.</p>
-        </div>
-      </div>
-    `;
-    updateComparePageButton();
+    if (selectedEmptyState) {
+      const emptyText = selectedEmptyState.querySelector("p");
+      if (emptyText) {
+        if (piCandidates.length && !lastCandidates.length) {
+          emptyText.textContent = "No trades meet your current filters. Loosen filters or open the Trade Sorter after adjusting.";
+        } else {
+          emptyText.textContent = "No trades selected yet. Run a scan or use the Trade Sorter to add cards.";
+        }
+      }
+      selectedEmptyState.classList.add("visible");
+    }
     return;
   }
+  if (selectedEmptyState) selectedEmptyState.classList.remove("visible");
   const entryTickers = Array.from(new Set(entries.map((entry) => entry.row.ticker)));
   prefetchNewsForTickers(entryTickers);
   entries.forEach((entry) => {
     const item = entry.row;
     const rating = entry.rating;
     const alternatives = scoredCandidates
-      .filter((alt) => alt.row !== item)
+      .filter((alt) => alt.row && getTradeId(alt.row) !== getTradeId(item))
       .slice(0, 4)
       .map((alt) => alt.row);
     const credit = item.credit_est_usd || 0;
     const strike = item.strike || 0;
-    const contracts = item.contracts ?? 1;
     const multiplier = item.multiplier ?? 100;
     const creditPerShare = credit / multiplier;
     const collateral = strike * multiplier;
@@ -2763,17 +2912,21 @@ function renderTradeCards(candidates) {
     const passCount = trace.filter((check) => check.pass).length;
     const failCount = trace.length - passCount;
     const traceTooltip = buildTraceTooltip(trace);
-    const failChips = trace
-      .filter((check) => !check.pass)
-      .map((check) => `<span class="trace-chip fail">${check.label}</span>`)
-      .join("");
     const summaryLabel = failCount ? `Checks ${passCount}/${trace.length}` : "ALL CHECKS PASSED";
     const summaryClass = failCount ? "fail" : "pass";
     const summaryChip = `<span class="trace-chip ${summaryClass} has-tooltip" tabindex="0">${summaryLabel}${traceTooltip}</span>`;
     const card = document.createElement("article");
-    card.className = "trade-card";
+    card.className = "trade-card selected";
     const deltaText = item.delta === null || item.delta === undefined ? "-" : item.delta.toFixed(3);
     const tradeId = getTradeId(item);
+    const meta = selectedTradeMeta.get(tradeId);
+    const statusLabel =
+      meta?.selected_source === "auto_pick"
+        ? "Auto"
+        : meta?.selected_source === "user_selected"
+        ? "Selected"
+        : null;
+    const statusClass = meta?.selected_source === "auto_pick" ? "auto" : "selected";
     const afterTaxValue = item.after_tax_user ?? item["after_tax_est_%"] ?? 0;
     const detailsOpen = tradeDetailState.get(tradeId) === true;
     const tooltipScore = "Overall score blends yield, wheel, liquidity, technicals, and risk.";
@@ -2798,7 +2951,7 @@ function renderTradeCards(candidates) {
           </div>
           <div class="trade-tags">
             <span class="tier-pill tier-pill-${item.tier}">${item.tier}</span>
-            <span class="trade-badge selected">Selected</span>
+            ${statusLabel ? `<span class="trade-badge ${statusClass}">${statusLabel}</span>` : ""}
           </div>
         </div>
       </header>
@@ -2855,7 +3008,7 @@ function renderTradeCards(candidates) {
       <div class="trade-signals">
         <div class="trade-signals-summary">
           ${summaryChip}
-          <button class="trade-toggle-btn" type="button" aria-expanded="${detailsOpen}">${detailsOpen ? "Hide details" : "Show details"}</button>
+          <button class="trade-toggle-btn" type="button" aria-expanded="${detailsOpen}">${detailsOpen ? "Hide details" : "Review details"}</button>
         </div>
         <div class="trade-details" aria-hidden="${!detailsOpen}">
           <div class="trade-detail-grid">
@@ -2905,101 +3058,280 @@ function renderTradeCards(candidates) {
     `;
     card.dataset.tradeId = tradeId;
     card.classList.toggle("details-open", detailsOpen);
-    card.querySelector(".trade-remove-btn").addEventListener("click", () => {
-      removeTradeSelection(tradeId);
-      renderTable(lastCandidates);
-    });
-    card.querySelector(".export-chatgpt-btn").addEventListener("click", () => {
-      const tickersForNews = [item.ticker, ...alternatives.map((alt) => alt.ticker)].filter(Boolean);
-      const mergedHeadlines = [];
-      tickersForNews.forEach((ticker) => {
-        const items = newsCache[ticker] || [];
-        items.forEach((headline) => {
-          mergedHeadlines.push({ ticker, ...headline });
-        });
+    const removeBtn = card.querySelector(".trade-remove-btn");
+    if (removeBtn) {
+      removeBtn.addEventListener("click", () => {
+        removeTradeSelection(tradeId);
+        renderTable(lastCandidates);
       });
-      const prompt = buildChatGptPrompt(
-        item,
-        alternatives,
-        mergedHeadlines.slice(0, 5),
-        {
-          market_status: piStatus.textContent,
-          last_cache_update: piCacheUpdated.textContent,
-        }
-      );
-      let copied = false;
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = prompt;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        copied = document.execCommand("copy");
-        textarea.remove();
-      } catch (err) {
-        copied = false;
-      }
-      if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(prompt).then(() => {
-          showToast("Prompt copied. Paste into ChatGPT.");
-        }).catch(() => {
-          showToast("Unable to copy prompt.");
-        });
-      } else {
-        showToast(copied ? "Prompt copied. Paste into ChatGPT." : "Unable to copy prompt.");
-      }
-      const newTab = window.open("https://chatgpt.com/", "_blank", "noopener");
-      if (newTab) {
-        newTab.focus();
-      }
-      tickersForNews.forEach((ticker) => {
-        if (newsCache[ticker]) return;
-        fetch(`/api/news?ticker=${encodeURIComponent(ticker)}`)
-          .then((resp) => (resp.ok ? resp.json() : null))
-          .then((data) => {
-            if (data && data.headlines) {
-              newsCache[ticker] = data.headlines;
-            }
-          })
-          .catch(() => {});
+    }
+    const chatBtn = card.querySelector(".export-chatgpt-btn");
+    if (chatBtn) {
+      chatBtn.addEventListener("click", () => {
+        handleChatGptAction(item, alternatives, "selected");
       });
-    });
-    card.querySelector(".trade-primary-btn").addEventListener("click", () => {
-      openPnlOverlay(item);
-    });
-    card.querySelector(".trade-toggle-btn").addEventListener("click", (event) => {
-      const nextState = tradeDetailState.get(tradeId) !== true;
-      const cards = tradeCards.querySelectorAll(".trade-card");
-      cards.forEach((tradeCard) => {
-        const tradeCardId = tradeCard.dataset.tradeId;
-        if (tradeCardId) {
-          tradeDetailState.set(tradeCardId, nextState);
-        }
-        tradeCard.classList.toggle("details-open", nextState);
-        const toggleBtn = tradeCard.querySelector(".trade-toggle-btn");
-        if (toggleBtn) {
-          toggleBtn.textContent = nextState ? "Hide details" : "Show details";
-          toggleBtn.setAttribute("aria-expanded", String(nextState));
-        }
-        const detailsEl = tradeCard.querySelector(".trade-details");
-        if (detailsEl) {
-          detailsEl.setAttribute("aria-hidden", String(!nextState));
-        }
+    }
+    const primaryBtn = card.querySelector(".trade-primary-btn");
+    if (primaryBtn) {
+      primaryBtn.addEventListener("click", () => {
+        openPnlOverlay(item);
       });
-    });
-    tradeCards.appendChild(card);
+    }
+    const toggleBtn = card.querySelector(".trade-toggle-btn");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        toggleTradeDetails(tradeId);
+      });
+    }
+    selectedCardsContainer.appendChild(card);
   });
-  updateComparePageButton();
+}
+
+function toggleTradeDetails(tradeId) {
+  const nextState = tradeDetailState.get(tradeId) !== true;
+  const cards = tradeCards?.querySelectorAll(".trade-card") ?? [];
+  cards.forEach((tradeCard) => {
+    const tradeCardId = tradeCard.dataset.tradeId;
+    if (tradeCardId) {
+      tradeDetailState.set(tradeCardId, nextState);
+    }
+    tradeCard.classList.toggle("details-open", nextState);
+    const toggleBtn = tradeCard.querySelector(".trade-toggle-btn");
+    if (toggleBtn) {
+      toggleBtn.textContent = nextState ? "Hide details" : "Review details";
+      toggleBtn.setAttribute("aria-expanded", String(nextState));
+    }
+    const detailsEl = tradeCard.querySelector(".trade-details");
+    if (detailsEl) {
+      detailsEl.setAttribute("aria-hidden", String(!nextState));
+    }
+  });
+}
+
+function updateTradeCardCounts(selectedCount, suggestedCount) {
+  if (selectedCountEl) {
+    selectedCountEl.textContent = selectedCount;
+  }
+}
+
+function updateTradeSorterButton() {
+  if (!openTradeSorterBtn) return;
+  const hasCandidates = rankedCandidates.length > 0;
+  openTradeSorterBtn.disabled = !hasCandidates;
+  openTradeSorterBtn.classList.toggle("is-disabled", !hasCandidates);
+  if (!hasCandidates) {
+    openTradeSorterBtn.setAttribute("aria-disabled", "true");
+  } else {
+    openTradeSorterBtn.removeAttribute("aria-disabled");
+  }
+}
+
+function getTradeSorterQueue() {
+  if (!rankedCandidates.length) return [];
+  return rankedCandidates
+    .map((entry) => entry.row)
+    .filter((row) => {
+      const tradeId = getTradeId(row);
+      if (!tradeId) return false;
+      if (selectedTradeIds.has(tradeId)) return false;
+      return true;
+    });
+}
+
+function buildSorterCard(row) {
+  if (!row) return null;
+  const tradeId = getTradeId(row);
+  const deltaText = row.delta === null || row.delta === undefined ? "-" : row.delta.toFixed(3);
+  const afterTaxValue = row.after_tax_user ?? row["after_tax_est_%"] ?? 0;
+  const spot = row.underlying_now || 0;
+  const bufferValue = spot - (row.strike || 0);
+  const bufferPct = spot ? (bufferValue / spot) * 100 : 0;
+  const bufferText = `${bufferPct.toFixed(1)}%`;
+  const bufferWarn = bufferValue < 0;
+  const trace = buildDecisionTrace(row);
+  const passCount = trace.filter((check) => check.pass).length;
+  const failCount = trace.length - passCount;
+  const traceTooltip = buildTraceTooltip(trace);
+  const summaryLabel = failCount ? `Checks ${passCount}/${trace.length}` : "ALL CHECKS PASSED";
+  const summaryClass = failCount ? "fail" : "pass";
+  const summaryChip = `<span class="trace-chip ${summaryClass} has-tooltip" tabindex="0">${summaryLabel}${traceTooltip}</span>`;
+  const card = document.createElement("article");
+  card.className = "trade-card sorter";
+  card.dataset.tradeId = tradeId;
+  card.innerHTML = `
+    <header>
+      <div class="trade-header-stack">
+        <div class="trade-title-row">
+          <h3>${row.ticker} ${row.expiry}</h3>
+        </div>
+        <div class="trade-tags">
+          <span class="tier-pill tier-pill-${row.tier}">${row.tier}</span>
+        </div>
+      </div>
+    </header>
+    <div class="trade-tier trade-decision">
+      <div class="metric-block">
+        <span class="metric-label">After Tax %</span>
+        <strong class="metric-value metric-value-lg">${afterTaxValue.toFixed(1)}%</strong>
+      </div>
+      <div class="metric-block">
+        <span class="metric-label">Delta</span>
+        <strong class="metric-value metric-value-lg">${deltaText}</strong>
+      </div>
+      <div class="metric-block">
+        <span class="metric-label">DTE</span>
+        <strong class="metric-value metric-value-lg">${row.dte}</strong>
+      </div>
+    </div>
+    <div class="trade-tier trade-context">
+      <div class="metric-block">
+        <span class="metric-label">Strike</span>
+        <strong class="metric-value">${(row.strike || 0).toFixed(2)}</strong>
+      </div>
+      <div class="metric-block">
+        <span class="metric-label">Spot</span>
+        <strong class="metric-value">${spot.toFixed(2)}</strong>
+      </div>
+      <div class="metric-block">
+        <span class="metric-label">Buffer</span>
+        <strong class="metric-value ${bufferWarn ? "metric-value-warn" : ""}">${bufferText}</strong>
+      </div>
+    </div>
+    <div class="trade-signals">
+      <div class="trade-signals-summary">
+        ${summaryChip}
+      </div>
+    </div>
+  `;
+  return card;
+}
+
+function renderTradeSorterCandidate() {
+  if (!tradeSorterCard) return;
+  const total = tradeSorterQueue.length;
+  const candidate = getCurrentSorterCandidate();
+  if (tradeSorterCount) {
+    tradeSorterCount.textContent = total
+      ? `Candidate ${Math.min(tradeSorterIndex + 1, total)} of ${total}`
+      : "Candidate 0 of 0";
+  }
+  tradeSorterCard.replaceChildren();
+  if (!candidate) {
+    if (tradeSorterEmpty) tradeSorterEmpty.hidden = false;
+    if (tradeSorterStatus) {
+      tradeSorterStatus.textContent = piCandidates.length && !lastCandidates.length
+        ? "No trades meet your current filters. Adjust filters to unlock candidates."
+        : "No more candidates to review. Loosen filters or rerun the scan to see more ideas.";
+    }
+    if (tradeSorterAcceptBtn) tradeSorterAcceptBtn.disabled = true;
+    if (tradeSorterRejectBtn) tradeSorterRejectBtn.disabled = true;
+    return;
+  }
+  if (tradeSorterEmpty) tradeSorterEmpty.hidden = true;
+  if (tradeSorterStatus) {
+    tradeSorterStatus.textContent = "Review candidates one by one. Accept adds to Selected Trades, reject skips to the next idea.";
+  }
+  const card = buildSorterCard(candidate);
+  if (card) tradeSorterCard.appendChild(card);
+  if (tradeSorterAcceptBtn) tradeSorterAcceptBtn.disabled = false;
+  if (tradeSorterRejectBtn) tradeSorterRejectBtn.disabled = false;
+}
+
+function getCurrentSorterCandidate() {
+  const total = tradeSorterQueue.length;
+  while (tradeSorterIndex < total) {
+    const row = tradeSorterQueue[tradeSorterIndex];
+    const tradeId = getTradeId(row);
+    if (!tradeId || selectedTradeIds.has(tradeId) || tradeSorterRejected.has(tradeId)) {
+      tradeSorterIndex += 1;
+      continue;
+    }
+    return row;
+  }
+  return null;
+}
+
+function openTradeSorter() {
+  if (!tradeSorterOverlay) return;
+  tradeSorterQueue = getTradeSorterQueue();
+  tradeSorterIndex = 0;
+  tradeSorterRejected.clear();
+  tradeSorterOverlay.classList.add("open");
+  tradeSorterOverlay.setAttribute("aria-hidden", "false");
+  renderTradeSorterCandidate();
+  activateFocusTrap(tradeSorterPanel || tradeSorterOverlay, tradeSorterAcceptBtn || tradeSorterPanel || tradeSorterOverlay);
+}
+
+function closeTradeSorter() {
+  if (!tradeSorterOverlay) return;
+  tradeSorterOverlay.classList.remove("open");
+  tradeSorterOverlay.setAttribute("aria-hidden", "true");
+  releaseFocusTrap();
+}
+
+function handleChatGptAction(item, alternatives, status) {
+  const tickersForNews = [item.ticker, ...alternatives.map((alt) => alt.ticker)].filter(Boolean);
+  const mergedHeadlines = [];
+  tickersForNews.forEach((ticker) => {
+    const items = newsCache[ticker] || [];
+    items.forEach((headline) => {
+      mergedHeadlines.push({ ticker, ...headline });
+    });
+  });
+  const prompt = buildChatGptPrompt(
+    item,
+    alternatives,
+    mergedHeadlines.slice(0, 5),
+    {
+      market_status: piStatus.textContent,
+      last_cache_update: piCacheUpdated.textContent,
+    },
+    status
+  );
+  let copied = false;
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = prompt;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    copied = document.execCommand("copy");
+    textarea.remove();
+  } catch (err) {
+    copied = false;
+  }
+  if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(prompt).then(() => {
+      showToast("Prompt copied. Paste into ChatGPT.");
+    }).catch(() => {
+      showToast("Unable to copy prompt.");
+    });
+  } else {
+    showToast(copied ? "Prompt copied. Paste into ChatGPT." : "Unable to copy prompt.");
+  }
+  const newTab = window.open("https://chatgpt.com/", "_blank", "noopener");
+  if (newTab) {
+    newTab.focus();
+  }
+  tickersForNews.forEach((ticker) => {
+    if (newsCache[ticker]) return;
+    fetch(`/api/news?ticker=${encodeURIComponent(ticker)}`)
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then((data) => {
+        if (data && data.headlines) {
+          newsCache[ticker] = data.headlines;
+        }
+      })
+      .catch(() => {});
+  });
 }
 
 async function runScan({ tickers = [] } = {}) {
   if (runScanInFlight) return;
   runScanInFlight = true;
+  resetSuggestedDismissals();
   try {
-    selectedTradeIds.clear();
-    selectedTrades.clear();
-    saveTradeSelections();
     const sanitizedTickers = tickers.map((t) => t.trim().toUpperCase()).filter(Boolean);
     localStorage.setItem("cspTickers", sanitizedTickers.join(", "));
     if (sanitizedTickers.length) {
@@ -3007,10 +3339,12 @@ async function runScan({ tickers = [] } = {}) {
     }
   } finally {
     runScanInFlight = false;
+    updateFiltersApplyState();
   }
 }
 
 window.runCspScan = runScan;
+window.openFiltersDrawer = openFiltersDrawer;
 
 if (copyTierTableButton) {
   copyTierTableButton.addEventListener("click", () => {
@@ -3047,28 +3381,26 @@ if (pnlOverlayPanel) {
 }
 
 window.addEventListener("load", () => {
-  const saved = localStorage.getItem("selectedTickers") || localStorage.getItem("cspTickers");
-  const savedSettings = JSON.parse(localStorage.getItem("cspSettings") || "{}");
-  if (savedSettings.taxRate !== undefined) taxRateInput.value = savedSettings.taxRate;
-  if (savedSettings.maxCollateral !== undefined) maxCollateralInput.value = savedSettings.maxCollateral;
-  if (savedSettings.deltaMin !== undefined) deltaMinInput.value = savedSettings.deltaMin;
-  if (savedSettings.deltaMax !== undefined) deltaMaxInput.value = savedSettings.deltaMax;
-  if (savedSettings.dteMin !== undefined) dteMinInput.value = savedSettings.dteMin;
-  if (savedSettings.dteMax !== undefined) dteMaxInput.value = savedSettings.dteMax;
-  if (savedSettings.minCredit !== undefined) minCreditInput.value = savedSettings.minCredit;
-  if (savedSettings.minAfterTax !== undefined) minAfterTaxInput.value = savedSettings.minAfterTax;
-  if (savedSettings.minOi !== undefined) minOiInput.value = savedSettings.minOi;
-  if (savedSettings.maxSpread !== undefined) maxSpreadInput.value = savedSettings.maxSpread;
-  if (savedSettings.tier !== undefined) setTierValue(savedSettings.tier);
-  const tickers = (saved || "")
+  filtersToggleBtn = document.getElementById("filtersToggleBtn");
+  filterCountEl = document.getElementById("filterCount");
+  const savedFilters = loadSavedFilterSettings();
+  if (savedFilters) {
+    appliedFilters = savedFilters;
+    draftFilters = { ...appliedFilters };
+  }
+  updateFilterInputsFromDraft();
+  updateFilterCount();
+  updateFilterChips();
+  updatePresetState();
+  updateFiltersApplyState();
+  const savedTickers = localStorage.getItem("selectedTickers") || localStorage.getItem("cspTickers");
+  const tickers = (savedTickers || "")
     .split(",")
     .map((t) => t.trim().toUpperCase())
     .filter(Boolean);
   if (tickers.length) {
     fetchChainsForTickers(tickers);
   }
-  updateFilterCount();
-  updatePresetState();
   updateMarketBanner();
   if (marketBanner && marketBanner.isConnected) {
     setInterval(updateMarketBanner, 60000);
@@ -3076,59 +3408,146 @@ window.addEventListener("load", () => {
 });
 
 const FILTER_CHIP_DEFINITIONS = [
-  { id: "deltaMin", label: "Delta min", format: (value) => Number(value).toFixed(2) },
-  { id: "deltaMax", label: "Delta max", format: (value) => Number(value).toFixed(2) },
-  { id: "dteMin", label: "DTE min", format: (value) => `${Number(value)}d` },
-  { id: "dteMax", label: "DTE max", format: (value) => `${Number(value)}d` },
-  { id: "minCredit", label: "Min credit", format: (value) => formatCurrency(Number(value)) },
-  { id: "minAfterTax", label: "Min after-tax", format: (value) => `${Number(value).toFixed(1)}%` },
-  { id: "minOi", label: "Min OI", format: (value) => Number(value).toLocaleString("en-US") },
-  { id: "maxSpread", label: "Max spread", format: (value) => `${Number(value).toFixed(1)}%` },
-  { id: "taxRate", label: "Tax rate", format: (value) => `${Number(value)}%` },
-  { id: "maxCollateral", label: "Max collateral", format: (value) => formatCurrency(Number(value)) },
+  { id: "deltaMin", label: "Delta min", format: (filters) => Number(filters.deltaMin).toFixed(2) },
+  { id: "deltaMax", label: "Delta max", format: (filters) => Number(filters.deltaMax).toFixed(2) },
+  { id: "dteMin", label: "DTE min", format: (filters) => `${Number(filters.dteMin)}d` },
+  { id: "dteMax", label: "DTE max", format: (filters) => `${Number(filters.dteMax)}d` },
+  { id: "minCredit", label: "Min credit", format: (filters) => formatCurrency(filters.minCredit) },
+  { id: "minAfterTax", label: "Min after-tax", format: (filters) => `${Number(filters.minAfterTax).toFixed(1)}%` },
+  { id: "minOi", label: "Min OI", format: (filters) => Number(filters.minOi).toLocaleString("en-US") },
+  { id: "maxSpread", label: "Max spread", format: (filters) => formatPercent(filters.maxSpread) },
+  { id: "taxRate", label: "Tax rate", format: (filters) => `${(filters.taxRate * 100).toFixed(0)}%` },
+  { id: "maxCollateral", label: "Max collateral", format: (filters) => formatCurrency(filters.maxCollateral) },
 ];
 
-const updateFilterCount = () => {
-  if (!filterCountEl) return;
-  const changedCount = filterInputs.filter(
-    (input) => String(input.value) !== String(input.defaultValue)
-  ).length;
-  const tierChanged = getTierValue() !== getTierDefault() ? 1 : 0;
-  const total = filterInputs.length + 1;
-  const active = changedCount + tierChanged;
-  filterCountEl.textContent = `${active}/${total} Active`;
-  if (resetFiltersButton) {
-    resetFiltersButton.disabled = active === 0;
+function formatCompactNumber(value, decimals = 2) {
+  return Number(value).toFixed(decimals).replace(/\.?0+$/, "");
+}
+
+function formatCompactPercent(value, decimals = 1) {
+  return `${formatCompactNumber(value, decimals)}%`;
+}
+
+function buildChipText(filters, id) {
+  const delta = "Δ";
+  switch (id) {
+    case "deltaMin":
+      return `${delta} ≥ ${formatCompactNumber(filters.deltaMin, 2)}`;
+    case "deltaMax":
+      return `${delta} ≤ ${formatCompactNumber(filters.deltaMax, 2)}`;
+    case "dteMin":
+      return `DTE ≥ ${Math.round(filters.dteMin)}`;
+    case "dteMax":
+      return `DTE ≤ ${Math.round(filters.dteMax)}`;
+    case "minAfterTax":
+      return `After-tax ≥ ${formatCompactPercent(filters.minAfterTax, 1)}`;
+    case "minOi":
+      return `OI ≥ ${Number(filters.minOi).toLocaleString("en-US")}`;
+    case "maxSpread":
+      return `Spread ≤ ${formatCompactPercent(filters.maxSpread * 100, 1)}`;
+    case "minCredit":
+      return `Credit ≥ ${formatCurrency(filters.minCredit)}`;
+    case "maxCollateral":
+      return `Collateral ≤ ${formatCurrency(filters.maxCollateral)}`;
+    case "taxRate":
+      return `Tax ${formatCompactPercent(filters.taxRate * 100, 0)}`;
+    default:
+      return "";
   }
-  updateFilterChips();
-};
+}
 
-const updateControlsToggleLabel = () => {
-  if (!controlsDetails || !controlsToggle) return;
-  controlsToggle.setAttribute(
-    "aria-label",
-    controlsDetails.hasAttribute("open") ? "Collapse scan filters" : "Expand scan filters"
-  );
-};
+function countActiveFilters(filters) {
+  const tolerance = 1e-6;
+  let active = 0;
+  FILTER_CHIP_DEFINITIONS.forEach((spec) => {
+    const current = Number(filters[spec.id]);
+    const baseline = Number(DEFAULT_FILTERS[spec.id]);
+    if (Number.isFinite(current) && Math.abs(current - baseline) > tolerance) {
+      active += 1;
+    }
+  });
+  if (filters.tier !== DEFAULT_FILTERS.tier) {
+    active += 1;
+  }
+  return active;
+}
 
-const updateFilterChips = () => {
+function updateFilterCount() {
+  if (!filterCountEl) {
+    filterCountEl = document.getElementById("filterCount");
+  }
+  if (!filterCountEl) {
+    if (!filterCountRetryScheduled) {
+      filterCountRetryScheduled = true;
+      requestAnimationFrame(() => {
+        filterCountRetryScheduled = false;
+        updateFilterCount();
+      });
+    }
+    return;
+  }
+  const active = countActiveFilters(appliedFilters);
+  if (active > 0) {
+    filterCountEl.textContent = `${active}/${FILTER_TOTAL}`;
+    filtersToggleBtn?.classList.add("is-active");
+  } else {
+    filterCountEl.textContent = "";
+    filtersToggleBtn?.classList.remove("is-active");
+  }
+}
+
+function hasPendingFilterChanges() {
+  const tolerance = 1e-6;
+  const keys = Object.keys(DEFAULT_FILTERS);
+  for (const key of keys) {
+    const draftValue = draftFilters[key];
+    const appliedValue = appliedFilters[key];
+    if (typeof draftValue === "string" || typeof appliedValue === "string") {
+      if (draftValue !== appliedValue) return true;
+      continue;
+    }
+    const draftNum = Number(draftValue);
+    const appliedNum = Number(appliedValue);
+    if (Number.isFinite(draftNum) && Number.isFinite(appliedNum)) {
+      if (Math.abs(draftNum - appliedNum) > tolerance) return true;
+    } else if (draftValue !== appliedValue) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function updateFiltersApplyState() {
+  if (filtersApplyBtn) {
+    const pending = hasPendingFilterChanges();
+    filtersApplyBtn.disabled = runScanInFlight || !pending;
+    if (filtersUnsaved) {
+      filtersUnsaved.hidden = !pending;
+    }
+  }
+}
+
+function updateFilterChips(useDraft = false) {
   if (!filterChipsEl) return;
+  const filters = useDraft ? draftFilters : appliedFilters;
   filterChipsEl.replaceChildren();
-  const chips = FILTER_CHIP_DEFINITIONS.reduce((acc, def) => {
-    const input = document.getElementById(def.id);
-    if (!input) return acc;
-    if (String(input.value) === String(input.defaultValue)) return acc;
-    acc.push({
-      id: def.id,
-      label: def.label,
-      value: def.format(input.value),
-    });
-    return acc;
-  }, []);
-  const tierValue = getTierValue();
-  if (tierValue !== getTierDefault()) {
-    const tierLabel = tierValue ? tierValue.charAt(0).toUpperCase() + tierValue.slice(1) : "All";
-    chips.push({ id: "tier", label: "Tier", value: tierLabel });
+  const chips = [];
+  FILTER_CHIP_DEFINITIONS.forEach((spec) => {
+    const current = filters[spec.id];
+    const baseline = DEFAULT_FILTERS[spec.id];
+    if (!Number.isFinite(current) && !Number.isFinite(baseline)) return;
+    if (Number.isFinite(current) && Math.abs(current - baseline) > 1e-6) {
+      const compactText = buildChipText(filters, spec.id);
+      chips.push({
+        id: spec.id,
+        text: compactText || `${spec.label} ${spec.format(filters)}`,
+      });
+    }
+  });
+  if (filters.tier !== DEFAULT_FILTERS.tier) {
+    const tierValue = filters.tier || DEFAULT_FILTERS.tier;
+    const tierLabel = tierValue.charAt(0).toUpperCase() + tierValue.slice(1);
+    chips.push({ id: "tier", text: `Tier: ${tierLabel}` });
   }
   if (!chips.length) {
     const placeholder = document.createElement("span");
@@ -3140,35 +3559,30 @@ const updateFilterChips = () => {
   chips.forEach((chip) => {
     const chipEl = document.createElement("span");
     chipEl.className = "filter-chip";
-    const labelEl = document.createElement("strong");
-    labelEl.textContent = chip.label;
-    const valueEl = document.createElement("span");
-    valueEl.textContent = chip.value;
+    const labelEl = document.createElement("span");
+    labelEl.className = "filter-chip-text";
+    labelEl.textContent = chip.text;
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "X";
-    button.setAttribute("aria-label", `Remove ${chip.label} filter`);
+    button.setAttribute("aria-label", `Remove ${chip.text} filter`);
     button.dataset.filterClear = chip.id;
-    chipEl.append(labelEl, valueEl, button);
+    chipEl.append(labelEl, button);
     filterChipsEl.appendChild(chipEl);
   });
-};
-
-const matchesPreset = (preset) => {
-  const tierMatch = preset.tier ? getTierValue() === preset.tier : true;
-  if (!tierMatch) return false;
-  return Object.entries(preset).every(([key, value]) => {
-    if (key === "tier") return true;
-    const input = presetInputsMap[key];
-    if (!input) return true;
-    return Number(input.value) === Number(value);
-  });
-};
+}
 
 const updatePresetState = () => {
   if (!presetButtons.length) return;
-  const matchedPreset = Object.entries(PRESET_VALUES)
-    .find(([, preset]) => matchesPreset(preset))?.[0];
+  const matchedPreset = Object.entries(PRESET_VALUES).find(([, preset]) => {
+    const tierMatch = preset.tier ? appliedFilters.tier === preset.tier : true;
+    if (!tierMatch) return false;
+    return Object.entries(preset).every(([key, value]) => {
+      if (key === "tier") return true;
+      const current = appliedFilters[key];
+      return Number(current) === Number(value);
+    });
+  })?.[0];
   presetButtons.forEach((button) => {
     const isActive = button.dataset.preset === matchedPreset;
     button.classList.toggle("active", isActive);
@@ -3176,59 +3590,39 @@ const updatePresetState = () => {
   });
 };
 
-const applyPreset = (presetName) => {
+function applyPreset(presetName) {
   const preset = PRESET_VALUES[presetName];
   if (!preset) return;
   Object.entries(preset).forEach(([key, value]) => {
     if (key === "tier") {
+      draftFilters.tier = value;
       setTierValue(value);
       return;
     }
     const input = presetInputsMap[key];
     if (input !== undefined) {
       input.value = value;
+      updateDraftFromInput(input);
     }
   });
-  handleSettingsChange();
-};
+  updateFilterChips(true);
+  updateFiltersApplyState();
+}
 
-const handleSettingsChange = () => {
-  const settings = {
-    taxRate: taxRateInput.value,
-    maxCollateral: maxCollateralInput.value,
-    deltaMin: deltaMinInput.value,
-    deltaMax: deltaMaxInput.value,
-    dteMin: dteMinInput.value,
-    dteMax: dteMaxInput.value,
-    minCredit: minCreditInput.value,
-    minAfterTax: minAfterTaxInput.value,
-    minOi: minOiInput.value,
-    maxSpread: maxSpreadInput.value,
-    tier: getTierValue(),
-  };
-  localStorage.setItem("cspSettings", JSON.stringify(settings));
-  updateMainFromCandidates(piCandidates);
-  updateFilterCount();
-  updatePresetState();
-};
-
-[
-  taxRateInput,
-  maxCollateralInput,
-  deltaMinInput,
-  deltaMaxInput,
-  dteMinInput,
-  dteMaxInput,
-  minCreditInput,
-  minAfterTaxInput,
-  minOiInput,
-  maxSpreadInput,
-].forEach((input) => {
-  input.addEventListener("input", handleSettingsChange);
+filterInputs.forEach((input) => {
+  input.addEventListener("input", () => {
+    handleDraftInputChange(input);
+  });
 });
 
 tierFilterInputs.forEach((input) => {
-  input.addEventListener("change", handleSettingsChange);
+  input.addEventListener("change", () => {
+    draftFilters.tier = input.value;
+    updateFilterChips(true);
+    if (filtersApplyBtn && !runScanInFlight) {
+      filtersApplyBtn.disabled = false;
+    }
+  });
 });
 
 presetButtons.forEach((button) => {
@@ -3238,44 +3632,194 @@ presetButtons.forEach((button) => {
   });
 });
 
-if (resetFiltersButton) {
-  resetFiltersButton.addEventListener("click", (event) => {
+if (filtersResetBtn) {
+  filtersResetBtn.addEventListener("click", (event) => {
     event.preventDefault();
-    event.stopPropagation();
-    filterInputs.forEach((input) => {
-      input.value = input.defaultValue;
-    });
-    setTierValue(getTierDefault());
-    handleSettingsChange();
+    resetFilters({ apply: false });
+    updateFiltersApplyState();
   });
 }
 
-if (controlsDetails && controlsToggle) {
-  updateControlsToggleLabel();
-  controlsToggle.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    controlsDetails.toggleAttribute("open");
-    updateControlsToggleLabel();
+if (filtersDrawerClose) {
+  filtersDrawerClose.addEventListener("click", () => {
+    closeFiltersDrawer();
   });
-  controlsDetails.addEventListener("toggle", updateControlsToggleLabel);
 }
+
+if (filtersDrawerBackdrop) {
+  filtersDrawerBackdrop.addEventListener("click", () => {
+    closeFiltersDrawer();
+  });
+}
+
+if (filtersApplyBtn) {
+  filtersApplyBtn.addEventListener("click", () => {
+    if (runScanInFlight) return;
+    applyFilters();
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && filtersDrawer?.classList.contains("open")) {
+    closeFiltersDrawer();
+  }
+  if (event.key === "Escape" && tradeSorterOverlay?.classList.contains("open")) {
+    closeTradeSorter();
+  }
+});
 
 if (filterChipsEl) {
   filterChipsEl.addEventListener("click", (event) => {
     const button = event.target.closest("[data-filter-clear]");
     if (!button) return;
     const filterId = button.dataset.filterClear;
-    if (filterId === "tier") {
-      setTierValue(getTierDefault());
-    } else {
-      const input = document.getElementById(filterId);
-      if (input) {
-        input.value = input.defaultValue;
-      }
+    if (filterId) {
+      clearDraftFilter(filterId);
     }
-    handleSettingsChange();
   });
+}
+
+if (openTradeSorterBtn) {
+  openTradeSorterBtn.addEventListener("click", () => {
+    openTradeSorter();
+  });
+}
+
+if (tradeSorterOverlay) {
+  tradeSorterOverlay.addEventListener("click", (event) => {
+    if (event.target.matches("[data-sorter-close]")) {
+      closeTradeSorter();
+    }
+  });
+}
+
+if (tradeSorterAcceptBtn) {
+  tradeSorterAcceptBtn.addEventListener("click", () => {
+    const candidate = getCurrentSorterCandidate();
+    if (!candidate) return;
+    addTradeSelection(candidate, { source: "user_selected", silent: true });
+    showToast({
+      text: `Added ${candidate.ticker} ${candidate.strike.toFixed(2)} ${candidate.expiry} to Selected Trades`,
+      duration: 2200,
+    });
+    renderTradeCards(lastCandidates);
+    renderTable(lastCandidates);
+    tradeSorterIndex += 1;
+    renderTradeSorterCandidate();
+  });
+}
+
+if (tradeSorterRejectBtn) {
+  tradeSorterRejectBtn.addEventListener("click", () => {
+    const candidate = getCurrentSorterCandidate();
+    if (!candidate) return;
+    const tradeId = getTradeId(candidate);
+    if (tradeId) tradeSorterRejected.add(tradeId);
+    tradeSorterIndex += 1;
+    renderTradeSorterCandidate();
+  });
+}
+
+function persistFilterSettings() {
+  if (!window.localStorage) return;
+  localStorage.setItem("cspSettings", JSON.stringify(appliedFilters));
+}
+
+function loadSavedFilterSettings() {
+  if (!window.localStorage) return null;
+  try {
+    const raw = localStorage.getItem("cspSettings");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return normalizeStoredFilters(parsed);
+  } catch (err) {
+    return null;
+  }
+}
+
+function applyFilters({ skipRefresh = false } = {}) {
+  appliedFilters = { ...draftFilters };
+  persistFilterSettings();
+  updateFilterCount();
+  updateFilterChips();
+  updatePresetState();
+  updateFilterInputsFromDraft();
+  updateFiltersApplyState();
+  if (!skipRefresh) {
+    updateMainFromCandidates(piCandidates);
+  }
+  closeFiltersDrawer();
+}
+
+function resetFilters({ apply = false } = {}) {
+  draftFilters = { ...DEFAULT_FILTERS };
+  updateFilterInputsFromDraft();
+  updateFilterChips(true);
+  updateFiltersApplyState();
+  if (apply) {
+    applyFilters();
+  }
+}
+
+function clearDraftFilter(filterId) {
+  if (!filterId) return;
+  if (filterId === "tier") {
+    draftFilters = { ...draftFilters, tier: DEFAULT_FILTERS.tier };
+    setTierValue(draftFilters.tier);
+  } else if (draftFilters.hasOwnProperty(filterId)) {
+    draftFilters = { ...draftFilters, [filterId]: DEFAULT_FILTERS[filterId] };
+    const input = document.getElementById(filterId);
+    if (input) {
+      input.value = formatFilterInputValue(filterId, draftFilters[filterId]);
+    }
+  }
+  updateFilterChips(true);
+  updateFiltersApplyState();
+}
+
+function handleDraftInputChange(input) {
+  updateDraftFromInput(input);
+  updateFilterChips(true);
+  updateFiltersApplyState();
+}
+
+function openFiltersDrawer() {
+  if (!filtersDrawer) return;
+  if (!filtersToggleBtn) {
+    filtersToggleBtn = document.getElementById("filtersToggleBtn");
+  }
+  if (filtersDrawerBackdrop) {
+    filtersDrawerBackdrop.hidden = false;
+  }
+  filtersDrawerBackdrop?.classList.add("visible");
+  filtersDrawer.classList.add("open");
+  filtersDrawer.setAttribute("aria-hidden", "false");
+  if (filtersToggleBtn) {
+    filtersToggleBtn.setAttribute("aria-expanded", "true");
+  }
+  draftFilters = { ...appliedFilters };
+  updateFilterInputsFromDraft();
+  updateFilterChips(true);
+  updateFiltersApplyState();
+  activateFocusTrap(filtersDrawer, filtersDrawerClose || filtersDrawer);
+}
+
+function closeFiltersDrawer() {
+  if (!filtersDrawer) return;
+  if (!filtersToggleBtn) {
+    filtersToggleBtn = document.getElementById("filtersToggleBtn");
+  }
+  filtersDrawerBackdrop?.classList.remove("visible");
+  if (filtersDrawerBackdrop) {
+    filtersDrawerBackdrop.hidden = true;
+  }
+  filtersDrawer.classList.remove("open");
+  filtersDrawer.setAttribute("aria-hidden", "true");
+  if (filtersToggleBtn) {
+    filtersToggleBtn.setAttribute("aria-expanded", "false");
+  }
+  releaseFocusTrap();
+  updateFilterChips();
 }
 
 tradeModal.addEventListener("click", (event) => {
